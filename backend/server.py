@@ -242,7 +242,7 @@ async def get_letter(letter_id: str, user=Depends(current_user)):
 
 class LetterIn(BaseModel):
     title: str = Field("", max_length=120)
-    content: str = Field(min_length=20, max_length=3000)
+    content: str = Field(min_length=1, max_length=3000)
     category: Optional[str] = None
 
 
@@ -250,8 +250,8 @@ class LetterIn(BaseModel):
 async def create_letter(body: LetterIn, user=Depends(current_user)):
     rate_limit(user["id"], "letter")
     content = body.content.strip()
-    if len(content) < 20:
-        raise HTTPException(422, "Your letter needs at least 20 characters.")
+    if not content:
+        raise HTTPException(422, "Your letter can't be empty.")
     if body.category and body.category not in CATEGORIES:
         raise HTTPException(422, "Unknown category")
     mod = await moderate(f"{body.title}\n{content}", "letter")

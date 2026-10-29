@@ -10,7 +10,7 @@ import { useStore } from "@/lib/store";
 
 const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "Hope", "Regrets", "Unspoken Words", "Random Thoughts"];
 const DRAFT = "lts_draft";
-const MAX = 3000, MIN = 20;
+const MAX = 3000, MIN = 1;
 
 const loadDraft = () => { try { return { title: "", content: "", category: null, ...JSON.parse(localStorage.getItem(DRAFT) || "{}") }; } catch { return { title: "", content: "", category: null }; } };
 
@@ -26,7 +26,7 @@ export default function Write() {
   const valid = len >= MIN && len <= MAX;
 
   const release = async () => {
-    if (!valid) { toast.error(`Your letter needs at least ${MIN} characters.`); return; }
+    if (!valid) { toast.error("Your letter can't be empty."); return; }
     setBusy(true);
     try {
       await http.post("/letters", { title: d.title, content: d.content, category: d.category || null });
@@ -60,7 +60,7 @@ export default function Write() {
               placeholder="Write your letter here…" rows={10}
               className="parchment-lines w-full bg-transparent font-letter text-[17px] sm:text-lg text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40 min-h-[34dvh]" />
             <div className="flex items-center justify-between text-xs mt-1">
-              <span className="text-[#2C221E]/55">{len < MIN ? `${MIN - len} more characters to release` : "Draft saved on this device"}</span>
+              <span className="text-[#2C221E]/55">Draft saved on this device</span>
               <span data-testid="write-char-count" className={len > MAX - 100 ? "text-[#8B261D]" : "text-[#2C221E]/55"}>{d.content.length}/{MAX}</span>
             </div>
           </div>
