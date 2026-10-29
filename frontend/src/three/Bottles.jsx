@@ -1,42 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Html } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, SpriteMaterial, Vector3 } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Color, DoubleSide, Euler, InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, Vector3 } from "three";
 import { runtime, useStore, useTier } from "@/lib/store";
 import { sound } from "@/lib/sound";
 import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
+import { waveHeight } from "./waves";
+import { EYE, fovFor, pitchFor } from "./CameraRig";
 
-const TINTS = ["#f1fbfd", "#e9f7f9", "#f4fcfb"];
-
-export const wave = (x, z, t) =>
-  0.035 * Math.sin(0.3 * x + t * 0.55) + 0.025 * Math.sin(0.42 * z + t * 0.42 + 1.3) + 0.01 * Math.sin((x + z) * 0.8 + t * 0.7);
+export const wave = waveHeight;
+export const BOTTLE_SCALE = 0.3 / 1.545;
+const R_BODY = 0.305;
 
 function rng(seed) {
   let s = seed;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
 
-function makeData(n) {
-  const r = rng(42);
-  return Array.from({ length: n }, (_, i) => {
-    const z = 2 - Math.pow((i + r()) / n, 1.3) * 110;
-    return {
-      x: (r() - 0.5) * (8 + (8 - z) * 1.1), z,
-      shape: r() < 0.62 ? 0 : 1, tint: TINTS[Math.floor(r() * TINTS.length)],
-      phase: r() * 10, scale: 0.85 + r() * 0.45, yaw: r() * Math.PI * 2,
-    };
-  });
+const pickTint = (r) => (r < 0.72 ? "#f2f9f7" : r < 0.88 ? "#4f8a52" : "#a8681f");
+
+// Place bottles evenly in screen space between 3 m and 20 m, rejecting overlaps.
+function layout(n, w, h) {
+  const r = rng(7), fov = fovFor(w), aspect = w / h;
+  const tv = Math.tan(MathUtils.degToRad(fov / 2)), th = tv * aspect, pitch = -pitchFor(fov);
+  const ndcAt = (d) => Math.tan(pitch - Math.atan(EYE / d)) / tv;
+  const yNear = Math.max(ndcAt(w < 768 ? 2.3 : 3), -0.97), yFar = ndcAt(20);
+  const out = [];
+  for (let tries = 0; out.length < n && tries < n * 60; tries++) {
+    const ny = yNear + (yFar - yNear) * r();
+    const ang = pitch - Math.atan(ny * tv);
+    const d = EYE / Math.tan(ang);
+    if (d < 2.2 || d > 21) continue;
+    const nx = (r() * 2 - 1) * 1.08;
+    const scale = BOTTLE_SCALE * (0.92 + r() * 0.16);
+    const rs = (0.62 * 1.545 * scale) / d / tv;
+    const sx = nx * aspect, ok = out.every((o) => Math.hypot(o.sx - sx, (o.ny - ny) * 1.6) > (o.rs + rs) * 1.08);
+    if (!ok) continue;
+    const s = r();
+    out.push({ sx, ny, rs, x: nx * th * d, z: -d, scale, shape: s < 0.7 ? 0 : 1, tint: pickTint(r()), phase: r() * 10, lag: 0.2 + r() * 0.35, yaw: (r() - 0.5) * 2.6 });
+  }
+  return out;
 }
 
-export const haloTexture = (() => {
-  const c = document.createElement("canvas"); c.width = c.height = 128;
-  const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(255,230,200,0.9)"); grad.addColorStop(0.35, "rgba(255,200,160,0.35)"); grad.addColorStop(1, "rgba(255,200,160,0)");
-  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-  return new CanvasTexture(c);
-})();
-
-const haloMat = new SpriteMaterial({ map: haloTexture, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 });
 const proxyMat = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
 const proxyGeo = new SphereGeometry(1, 8, 6);
 const noRaycast = () => null;
@@ -45,16 +50,19 @@ export default function Bottles() {
   const tier = useTier();
   const mode = useStore((s) => s.oceanMode);
   const selection = useStore((s) => s.selection);
-  const reduced = useStore((s) => s.prefs.reducedMotion);
-  const count = tier === "high" ? 72 : 36;
-  const data = useMemo(() => makeData(count), [count]);
-  const geos = useMemo(() => [buildBottle(0, tier === "high" ? 22 : 12), buildBottle(1, tier === "high" ? 22 : 12)], [tier]);
+  const size = useThree((s) => s.size);
+  const mobile = size.width < 768;
+  const count = mobile ? 90 : tier === "high" ? 200 : 150;
+  const wb = Math.round(size.width / 40), hb = Math.round(size.height / 40);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const data = useMemo(() => layout(count, size.width, size.height), [count, wb, hb]);
+  const geos = useMemo(() => [buildBottle(0, tier === "high" ? 20 : 12), buildBottle(1, tier === "high" ? 20 : 12)], [tier]);
   const groups = useMemo(() => [0, 1].map((s) => data.map((d, i) => (d.shape === s ? i : -1)).filter((i) => i >= 0)), [data]);
   const local = useMemo(() => data.map((d, i) => groups[d.shape].indexOf(i)), [data, groups]);
   const glass = [useRef(), useRef()], paper = [useRef(), useRef()], cork = [useRef(), useRef()], twine = [useRef(), useRef()];
   const proxy = useRef();
   const tmp = useMemo(() => ({ m: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), p: new Vector3(), s: new Vector3(), zero: new Matrix4().makeScale(0, 0, 0) }), []);
-  const interactive = mode === "explore";
+  const interactive = mode === "explore" || mode === "hero";
 
   useEffect(() => {
     [0, 1].forEach((s) => {
@@ -63,31 +71,36 @@ export default function Bottles() {
       if (g.instanceColor) g.instanceColor.needsUpdate = true;
     });
     runtime.positions = data.map(() => new Vector3());
+    runtime.scales = data.map((d) => d.scale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, groups]);
 
-  useFrame(({ clock, camera }) => {
-    const t = clock.elapsedTime * (reduced ? 0.35 : 1);
+  useFrame((_, dt) => {
+    const t = runtime.waveTime || 0;
+    const kf = 1 - Math.exp(-Math.min(dt, 0.1) / 0.07);
     const { m, q, e, p, s, zero } = tmp;
     data.forEach((d, i) => {
-      const x = d.x + Math.sin(t * 0.03 + d.phase) * 0.6;
-      const z = d.z + Math.cos(t * 0.025 + d.phase) * 0.4;
-      const y = 0.04 * d.scale + wave(x, z, t) + Math.sin(t * 0.6 + d.phase) * 0.025;
-      e.set(Math.sin(t * 0.4 + d.phase) * 0.06, d.yaw + Math.sin(t * 0.04 + d.phase) * 0.3, Math.PI / 2 - 0.12 + Math.sin(t * 0.5 + d.phase * 1.7) * 0.05);
+      const x = d.x + Math.sin(t * 0.35 + d.phase) * 0.03, z = d.z + Math.cos(t * 0.28 + d.phase) * 0.03;
+      const T = t;
+      const hy = waveHeight(x, z, T);
+      const ca = Math.cos(d.yaw), sa = Math.sin(d.yaw), L = 0.18;
+      const along = (waveHeight(x + ca * L, z - sa * L, T) - waveHeight(x - ca * L, z + sa * L, T)) / (2 * L);
+      const across = (waveHeight(x + sa * L, z + ca * L, T) - waveHeight(x - sa * L, z - ca * L, T)) / (2 * L);
+      d.sy = d.sy === undefined ? hy : d.sy + (hy - d.sy) * kf; d.sa = (d.sa ?? along) + (along - (d.sa ?? along)) * kf; d.sc = (d.sc ?? across) + (across - (d.sc ?? across)) * kf;
+      p.set(x, d.sy - (R_BODY * d.scale) / 3, z);
+      e.set(-Math.atan(d.sc) * 0.8 + Math.sin(t * 0.6 + d.phase) * 0.04, d.yaw + Math.sin(t * 0.21 + d.phase) * 0.05,
+        -Math.PI / 2 + 0.13 + Math.atan(d.sa) * 0.75 + Math.sin(t * 0.5 + d.phase * 1.3) * 0.015);
       q.setFromEuler(e);
-      p.set(x, y, z);
       if (runtime.positions[i]) runtime.positions[i].copy(p);
-      const hov = runtime.hover === i ? 1.06 : 1;
-      s.setScalar(d.scale * hov);
+      s.setScalar(d.scale * (runtime.hover === i ? 1.05 : 1));
       m.compose(p, q, s);
       const hidden = selection && selection.index === i;
-      const li = local[i], sh = d.shape;
-      glass[sh].current?.setMatrixAt(li, hidden ? zero : m);
-      const far = camera.position.distanceTo(p) > 75;
-      paper[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
-      cork[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
-      twine[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
-      s.setScalar(Math.max(1.1, 0.9 + camera.position.distanceTo(p) * 0.035));
+      const li = local[i], sh = d.shape, mm = hidden ? zero : m;
+      glass[sh].current?.setMatrixAt(li, mm);
+      paper[sh].current?.setMatrixAt(li, mm);
+      cork[sh].current?.setMatrixAt(li, mm);
+      twine[sh].current?.setMatrixAt(li, mm);
+      s.setScalar(Math.max(0.17, -d.z * 0.016));
       m.compose(p, q.identity(), s);
       proxy.current?.setMatrixAt(i, hidden ? zero : m);
     });
@@ -105,6 +118,7 @@ export default function Bottles() {
     runtime.hover = -1; document.body.style.cursor = "";
     sound.play("clink");
     sound.play("select");
+    if (mode === "hero") { window.dispatchEvent(new CustomEvent("lts-open-bottle", { detail: i })); return; }
     useStore.getState().selectBottle(i, runtime.positions[i].clone());
   };
 
@@ -112,9 +126,9 @@ export default function Bottles() {
     <>
       <ClockTap />
       <Ripple />
-      {interactive && <HoverLabel />}
+      {mode === "explore" && <HoverLabel />}
       {[0, 1].map((s) => (
-        <group key={`${s}-${count}-${tier}`}>
+        <group key={`${s}-${data.length}-${tier}-${wb}-${hb}`}>
           <instancedMesh ref={paper[s]} args={[geos[s].paper, paperMat, groups[s].length]} frustumCulled={false} />
           <instancedMesh ref={twine[s]} args={[geos[s].twine, twineMat, groups[s].length]} frustumCulled={false} />
           <instancedMesh ref={cork[s]} args={[geos[s].cork, corkMat, groups[s].length]} frustumCulled={false} />
@@ -122,7 +136,7 @@ export default function Bottles() {
         </group>
       ))}
       <instancedMesh
-        key={`proxy-${count}`} ref={proxy} args={[proxyGeo, proxyMat, count]}
+        key={`proxy-${data.length}-${wb}-${hb}`} ref={proxy} args={[proxyGeo, proxyMat, data.length]}
         raycast={interactive ? InstancedMesh.prototype.raycast : noRaycast}
         onPointerOver={onOver} onPointerOut={onOut} onClick={onClick}
       />
@@ -131,7 +145,7 @@ export default function Bottles() {
 }
 
 const lastClock = { t: 0 };
-const rippleMats = [0, 1, 2].map(() => new MeshBasicMaterial({ color: "#eaf8ff", transparent: true, opacity: 0, side: DoubleSide, depthWrite: false }));
+const rippleMats = [0, 1, 2].map(() => new MeshBasicMaterial({ color: "#eaf6fa", transparent: true, opacity: 0, side: DoubleSide, depthWrite: false }));
 const rippleGeo = new RingGeometry(0.46, 0.5, 64);
 function Ripple() {
   const refs = [useRef(), useRef(), useRef()];
@@ -141,27 +155,24 @@ function Ripple() {
     const f = runtime.flash, age = clock.elapsedTime - f.t;
     const active = f.idx >= 0 && age >= 0 && age < 2 && runtime.positions[f.idx];
     if (active && lastT.current !== f.t) { lastT.current = f.t; center.copy(runtime.positions[f.idx]); }
-    const surface = true;
-    const cam = null;
     refs.forEach((r, i) => {
       const m = r.current; if (!m) return;
       const k = age - i * 0.28;
       if (!active || k < 0) { rippleMats[i].opacity = 0; return; }
-      m.position.set(center.x, surface ? 0.03 : center.y, center.z);
-      if (surface) m.rotation.set(-Math.PI / 2, 0, 0);
-      else if (cam) m.quaternion.copy(cam.quaternion);
-      m.scale.setScalar(0.5 + k * (surface ? 2.6 : 1.8));
-      rippleMats[i].opacity = Math.max(0, 0.6 * (1 - k / 1.4));
+      m.position.set(center.x, waveHeight(center.x, center.z, runtime.waveTime) + 0.015, center.z);
+      m.rotation.set(-Math.PI / 2, 0, 0);
+      m.scale.setScalar(0.3 + k * 1.1);
+      rippleMats[i].opacity = Math.max(0, 0.45 * (1 - k / 1.4));
     });
   });
-  return refs.map((r, i) => <mesh key={i} ref={r} geometry={rippleGeo} material={rippleMats[i]} renderOrder={4} frustumCulled={false} />);
+  return refs.map((r, i) => <mesh key={i} ref={r} geometry={rippleGeo} material={rippleMats[i]} renderOrder={6} frustumCulled={false} />);
 }
 function HoverLabel() {
   const [idx, setIdx] = useState(-1);
   const ref = useRef();
   useFrame(() => {
     if (runtime.hover !== idx) setIdx(runtime.hover);
-    if (ref.current && idx >= 0 && runtime.positions[idx]) { ref.current.position.copy(runtime.positions[idx]); ref.current.position.y += 0.6; }
+    if (ref.current && idx >= 0 && runtime.positions[idx]) { ref.current.position.copy(runtime.positions[idx]); ref.current.position.y += 0.25; }
   });
   if (idx < 0) return null;
   return (

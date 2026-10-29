@@ -17,10 +17,10 @@ function pickCenterBottle() {
   runtime.positions.forEach((p, i) => {
     if (!cam) return;
     const dist = cam.position.distanceTo(p);
-    if (dist < 4 || dist > 22) return;
+    if (dist < 2.5 || dist > 22) return;
     const s2 = p.clone().project(cam);
-    if (Math.abs(s2.x) > 0.7 || s2.y < -0.8 || s2.y > 0.3 || s2.z > 1) return;
-    const sc = Math.abs(s2.x) * 4 + Math.abs(s2.y + 0.2) * 2 + dist * 0.08 + Math.random() * 1.5;
+    if (Math.abs(s2.x) > 0.7 || s2.y < -0.9 || s2.y > 0.3 || s2.z > 1) return;
+    const sc = Math.abs(s2.x) * 4 + Math.abs(s2.y + 0.4) * 2 + dist * 0.08 + Math.random() * 1.5;
     if (sc < score) { score = sc; best = i; }
   });
   return best;

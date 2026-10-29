@@ -46,6 +46,7 @@ function HeroInner({ sel }) {
     v.pos.lerpVectors(sel.pos, v.target, p);
     v.pos.y += Math.sin(p * Math.PI) * 0.9 + (p >= 1 ? Math.sin(clock.elapsedTime * 1.2) * 0.04 : 0);
     group.current.position.lerp(v.pos, reading ? 0.06 : 1);
+    group.current.scale.setScalar(MathUtils.lerp(runtime.scales?.[sel.index] ?? 0.2, 1, p));
 
     const tilt = MathUtils.lerp(Math.PI / 2 - 0.1, 1.05, p) + Math.sin(clock.elapsedTime * 0.9) * 0.04;
     v.qz.setFromEuler(v.e.set(0.15 * Math.sin(clock.elapsedTime * 0.6), (1 - p) * 2.4, tilt));
