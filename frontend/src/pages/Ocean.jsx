@@ -2,22 +2,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Dices, LayoutGrid, Heart, HeartCrack, Users, Handshake, Leaf, Sparkles, Sun, History, MessageCircleOff, Shuffle, SlidersHorizontal } from "lucide-react";
 import { http, errMsg } from "@/lib/api";
 import { runtime, useStore } from "@/lib/store";
 import { sound } from "@/lib/sound";
 import { LetterReader } from "@/components/LetterReader";
 
 const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "Hope", "Regrets", "Unspoken Words", "Random Thoughts"];
+const CAT_ICON = { Love: Heart, Heartbreak: HeartCrack, Family: Users, Friendship: Handshake, Life: Leaf, Dreams: Sparkles, Hope: Sun, Regrets: History, "Unspoken Words": MessageCircleOff, "Random Thoughts": Shuffle };
 
 function pickCenterBottle() {
-  const cam = { x: 0, z: 10 };
+  const cam = runtime.underCam;
   let best = -1, score = Infinity;
   runtime.positions.forEach((p, i) => {
-    const dz = cam.z - p.z;
-    if (dz < 9 || dz > 32) return;
-    const s = Math.abs(p.x) * 1.5 + Math.abs(dz - 16) + Math.random() * 6;
-    if (s < score) { score = s; best = i; }
+    if (!cam) return;
+    const dist = cam.position.distanceTo(p);
+    if (dist < 4 || dist > 22) return;
+    const s2 = p.clone().project(cam);
+    if (Math.abs(s2.x) > 0.7 || s2.y < -0.8 || s2.y > 0.3 || s2.z > 1) return;
+    const sc = Math.abs(s2.x) * 4 + Math.abs(s2.y + 0.2) * 2 + dist * 0.08 + Math.random() * 1.5;
+    if (sc < score) { score = sc; best = i; }
   });
   return best;
 }
@@ -33,6 +37,16 @@ export default function Ocean() {
   const [released, setReleased] = useState(false);
   const [searching, setSearching] = useState(false);
   const seen = useRef([]);
+  const hist = useRef([]);
+  const prevLetter = () => {
+    if (hist.current.length < 2) return;
+    hist.current.pop();
+    const id = hist.current[hist.current.length - 1];
+    const idx = pickCenterBottle();
+    sound.play("select");
+    selectBottle(Math.max(idx, 0), idx >= 0 && runtime.positions[idx] ? runtime.positions[idx].clone() : null, id);
+    if (idx < 0) useStore.getState().setPhase("reading");
+  };
 
   useEffect(() => {
     http.get("/letters/ocean", { params: { category: category || undefined } }).then(({ data }) => setOceanLetters(data)).catch(() => {});
@@ -43,7 +57,11 @@ export default function Ocean() {
   useEffect(() => {
     if (!selection?.letterId) { setLetter(null); return; }
     let live = true;
-    http.get(`/letters/${selection.letterId}`).then(({ data }) => { if (live) { setLetter(data); seen.current.push(data.id); } })
+    http.get(`/letters/${selection.letterId}`).then(({ data }) => {
+      if (!live) return;
+      setLetter(data); seen.current.push(data.id);
+      if (hist.current[hist.current.length - 1] !== data.id) hist.current.push(data.id);
+    })
       .catch((e) => { toast.error(errMsg(e)); clearSelection(); });
     return () => { live = false; };
   }, [selection, clearSelection]);
@@ -89,28 +107,40 @@ export default function Ocean() {
       <AnimatePresence>
         {!selection && !released && (
           <motion.div key="ui" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }}>
-            <div className="fixed top-[72px] md:top-24 inset-x-0 px-4 flex flex-col items-center gap-4 pointer-events-none">
-              <p className="font-head italic text-lg sm:text-2xl text-center text-[#F8F5EF]/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] fade-up" data-testid="ocean-message">
+            <div className="fixed top-[64px] md:top-[84px] inset-x-0 px-4 flex flex-col items-center gap-3 pointer-events-none">
+              <p className="font-head italic text-base sm:text-xl text-center text-[#F8F5EF]/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] fade-up" data-testid="ocean-message">
                 Somewhere in the world, someone has something to say.
               </p>
-              <div className="pointer-events-auto w-full max-w-4xl overflow-x-auto no-scrollbar">
-                <div className="flex gap-2 w-max md:w-auto md:flex-wrap md:justify-center px-1 pb-1">
-                  <button data-testid="category-all" data-active={!category} className="chip" onClick={() => setCategory(null)}>All letters</button>
+              <div className="lg:hidden pointer-events-auto w-full max-w-4xl overflow-x-auto no-scrollbar">
+                <div className="flex gap-2 w-max px-1 pb-1">
+                  <button data-testid="category-all-mobile" data-active={!category} className="chip" onClick={() => setCategory(null)}>All</button>
                   {CATS.map((c) => (
-                    <button key={c} data-testid={`category-${c.toLowerCase().replace(/\s+/g, "-")}`} data-active={category === c} className="chip" onClick={() => setCategory(c)}>{c}</button>
+                    <button key={c} data-testid={`category-mobile-${c.toLowerCase().replace(/\s+/g, "-")}`} data-active={category === c} className="chip" onClick={() => setCategory(c)}>{c}</button>
                   ))}
                 </div>
               </div>
             </div>
-            <div className="fixed inset-x-0 bottom-[92px] md:bottom-10 flex flex-col items-center gap-3 px-4 pointer-events-none">
+            <aside className="hidden lg:block fixed left-8 top-[150px] w-52 glass rounded-2xl p-2 pointer-events-auto fade-up" data-testid="category-sidebar">
+              {[[null, "All", LayoutGrid], ...CATS.map((c) => [c, c, CAT_ICON[c]])].map(([v, label, Icon]) => (
+                <button key={label} data-testid={v ? `category-${v.toLowerCase().replace(/\s+/g, "-")}` : "category-all"} onClick={() => setCategory(v)}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] transition-colors ${category === v ? "bg-[#F2E5D7] text-[#071C31]" : "text-[#F8F5EF]/85 hover:bg-white/10"}`}>
+                  <Icon className="w-4 h-4" strokeWidth={1.5} /> {label}
+                </button>
+              ))}
+            </aside>
+            <div className="fixed left-0 right-0 md:right-auto md:left-8 bottom-[92px] md:bottom-8 flex flex-col items-center md:items-start gap-2 px-4 md:px-0 pointer-events-none">
               <button data-testid="find-me-a-letter-button" onClick={findLetter} disabled={searching}
-                className="pointer-events-auto btn-peach px-8 py-4 text-sm flex items-center gap-2 disabled:opacity-70">
-                <Sparkles className={`w-4 h-4 ${searching ? "animate-spin" : ""}`} /> {searching ? "Searching the waves…" : "Find Me a Letter"}
+                className="pointer-events-auto icon-pill !px-6 !py-3.5 !text-sm disabled:opacity-70">
+                <Dices className={`w-5 h-5 ${searching ? "animate-spin" : ""}`} strokeWidth={1.5} /> {searching ? "Searching the waves…" : "Find Me a Letter"} <ArrowRight className="w-4 h-4" />
               </button>
-              <p className="text-[11px] text-[#F8F5EF]/70 tracking-wide text-center">
+              <p className="text-[11px] text-[#F8F5EF]/75 tracking-wide text-center md:text-left md:pl-2">
                 {webgl ? <><span className="hidden md:inline">Hover a bottle and click to open it · drag to look around</span><span className="md:hidden">Tap a bottle to open it · drag to look around</span></> : "Choose a bottle below to open it"}
               </p>
             </div>
+            <Link to="/settings/environment" data-testid="ocean-environment-settings" aria-label="Environment settings"
+              className="hidden md:flex fixed bottom-6 right-6 w-11 h-11 rounded-full glass items-center justify-center hover:bg-white/10 transition-colors pointer-events-auto">
+              <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={1.5} />
+            </Link>
             {!webgl && <FallbackBottles />}
           </motion.div>
         )}
@@ -125,9 +155,12 @@ export default function Ocean() {
       <AnimatePresence>
         {reading && (
           <motion.div key={letter.id} data-testid="ocean-reading-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: 30 }}
-            className="fixed inset-0 z-30 pointer-events-auto overflow-y-auto px-4 pt-20 md:pt-24 pb-28 md:pb-10 flex items-start md:items-center bg-gradient-to-b from-[#071C31]/30 via-[#071C31]/45 to-[#071C31]/70">
-            <div className="w-full md:pr-[18vw] lg:pr-[14vw]">
-              <LetterReader letter={letter} onClose={close} onNext={findLetter} onChange={setLetter} onRemoved={() => { clearSelection(); }} />
+            className="fixed inset-0 z-30 pointer-events-auto overflow-y-auto px-4 pt-20 md:pt-24 pb-28 md:pb-10 flex flex-col items-stretch md:justify-center bg-gradient-to-b from-[#071C31]/20 via-[#071C31]/35 to-[#071C31]/60">
+            <button data-testid="back-to-ocean-button" onClick={close} className="self-start md:fixed md:top-24 md:left-8 mb-4 flex items-center gap-2 text-sm text-[#F8F5EF]/85 hover:text-white transition-colors">
+              <ArrowLeft className="w-4 h-4" /> Back to Ocean
+            </button>
+            <div className="w-full md:px-24">
+              <LetterReader letter={letter} onClose={close} onNext={findLetter} onPrev={hist.current.length > 1 ? prevLetter : undefined} onChange={setLetter} onRemoved={() => { clearSelection(); }} />
             </div>
           </motion.div>
         )}

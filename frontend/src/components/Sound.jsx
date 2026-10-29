@@ -75,12 +75,12 @@ export function AudioControl() {
     <Popover>
       <PopoverTrigger asChild>
         <button data-testid="audio-control-button" aria-label="Sound settings"
-          className="fixed z-40 right-4 bottom-[84px] md:bottom-6 md:left-6 md:right-auto w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-colors">
+          className="fixed z-40 right-4 bottom-[84px] md:bottom-6 md:right-[76px] w-11 h-11 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-colors">
           {on ? <Volume2 className="w-[18px] h-[18px]" strokeWidth={1.5} /> : <VolumeX className="w-[18px] h-[18px] opacity-70" strokeWidth={1.5} />}
           {on && <span className="absolute inset-0 rounded-full border border-[#D99A78]/40 animate-ping [animation-duration:3s]" />}
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="glass-strong w-72 text-[#F8F5EF] border-white/10">
+      <PopoverContent side="top" align="end" className="glass-strong w-72 text-[#F8F5EF] border-white/10">
         <p className="eyebrow text-[#9CB8C5] mb-2">Sound</p>
         <SoundControls />
       </PopoverContent>

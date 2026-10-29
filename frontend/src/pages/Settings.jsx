@@ -13,7 +13,7 @@ import { SoundControls } from "@/components/Sound";
 
 const TABS = [["profile", "Profile"], ["privacy", "Privacy"], ["sound", "Sound"], ["environment", "Environment"]];
 const Card = ({ title, children, desc }) => (
-  <section className="glass rounded-2xl p-5 sm:p-7 mb-5">
+  <section className="surface-light rounded-2xl p-5 sm:p-7 mb-5">
     <h2 className="font-head text-2xl mb-1">{title}</h2>
     {desc && <p className="text-sm text-[#9CB8C5] mb-4 leading-relaxed">{desc}</p>}
     {children}
@@ -94,7 +94,7 @@ function Profile() {
             </AlertDialogContent>
           </AlertDialog>
           <AlertDialog>
-            <AlertDialogTrigger asChild><button data-testid="settings-delete-account" className="px-5 py-2.5 text-sm rounded-full border border-[#8B261D]/60 text-[#e9a49b] hover:bg-[#8B261D]/20 transition-colors">Delete my account</button></AlertDialogTrigger>
+            <AlertDialogTrigger asChild><button data-testid="settings-delete-account" className="px-5 py-2.5 text-sm rounded-full border border-[#8B261D]/60 text-[#8B261D] hover:bg-[#8B261D]/10 transition-colors">Delete my account</button></AlertDialogTrigger>
             <AlertDialogContent className="glass-strong border-white/10 text-[#F8F5EF]">
               <AlertDialogTitle className="font-head text-2xl font-normal">Delete everything?</AlertDialogTitle>
               <AlertDialogDescription className="text-[#9CB8C5]">Your letters, saved letters, messages and notifications will be permanently deleted. This can't be undone.</AlertDialogDescription>

@@ -8,6 +8,7 @@ import { sound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { ReportDialog } from "@/components/Dialogs";
 import { Empty } from "@/components/Page";
+import { StrangerAvatar } from "@/components/LetterReader";
 
 const time = (iso) => new Date(iso).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
 const STATUS = { pending: "Awaiting reply", active: "Open", declined: "Declined", closed: "Closed" };
@@ -24,10 +25,10 @@ async function respond(id, action, onChanged) {
 export function ConversationItem({ c, onChanged, active }) {
   const pendingForMe = c.role === "author" && c.status === "pending";
   return (
-    <div data-testid={`conversation-item-${c.id}`} className={`glass rounded-2xl p-4 transition-colors ${active ? "border-[#D99A78]/50" : "hover:bg-white/[0.04]"}`}>
+    <div data-testid={`conversation-item-${c.id}`} className={`surface-light rounded-2xl p-4 transition-shadow ${active ? "ring-2 ring-[#D99A78]/70" : "hover:shadow-xl"}`}>
       <Link to={`/conversations/${c.id}`} data-testid={`conversation-open-${c.id}`} className="block">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-head text-xl">{c.other}</span>
+          <span className="flex items-center gap-3 min-w-0"><StrangerAvatar name={c.other} light /><span className="font-head text-xl truncate">{c.other}</span></span>
           <span className="flex items-center gap-2">
             {c.unread > 0 && <span data-testid={`conversation-unread-${c.id}`} className="min-w-5 h-5 px-1.5 rounded-full bg-[#D99A78] text-[#071C31] text-[11px] font-semibold flex items-center justify-center">{c.unread}</span>}
             <span className="text-[10px] uppercase tracking-widest text-[#9CB8C5]">{pendingForMe ? "New request" : STATUS[c.status]}</span>
@@ -79,7 +80,7 @@ export default function Conversations() {
         </section>
         <section className={`${id ? "flex" : "hidden md:flex"} min-h-0`}>
           {id ? <ChatView key={id} id={id} onChanged={load} /> : (
-            <div className="glass rounded-3xl w-full flex items-center justify-center p-10 text-center">
+            <div className="surface-light rounded-3xl w-full flex items-center justify-center p-10 text-center">
               <p className="font-head italic text-2xl text-[#9CB8C5]">Choose a conversation to read it.</p>
             </div>
           )}
@@ -149,7 +150,7 @@ function ChatView({ id, onChanged }) {
   const pendingForMe = conv.role === "author" && conv.status === "pending";
 
   return (
-    <div data-testid="chat-view" className="glass rounded-3xl w-full flex flex-col min-h-[calc(100dvh-170px)] md:min-h-0 overflow-hidden">
+    <div data-testid="chat-view" className="surface-light rounded-3xl w-full flex flex-col min-h-[calc(100dvh-170px)] md:min-h-0 overflow-hidden">
       <header className="flex items-center gap-3 px-4 sm:px-6 py-4 border-b border-white/10">
         <button data-testid="chat-back-button" onClick={() => navigate("/conversations")} className="md:hidden p-1.5 -ml-1 rounded-full hover:bg-white/10" aria-label="Back"><ArrowLeft className="w-5 h-5" /></button>
         <div className="min-w-0 flex-1">
@@ -172,9 +173,9 @@ function ChatView({ id, onChanged }) {
           <p key={m.id} className="text-center text-xs italic text-[#9CB8C5] py-2">{m.content}</p>
         ) : (
           <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
-            <div data-testid="chat-message" className={`max-w-[85%] sm:max-w-[70%] px-4 py-3 rounded-2xl ${m.mine ? "bg-[#D99A78] text-[#071C31] rounded-br-md" : "parchment !rounded-2xl rounded-bl-md before:hidden"}`}>
+            <div data-testid="chat-message" className={`max-w-[85%] sm:max-w-[70%] px-4 py-3 rounded-2xl ${m.mine ? "bg-[#163B53] text-[#F8F5EF] rounded-br-md" : "parchment !rounded-2xl rounded-bl-md before:hidden"}`}>
               <p className={`whitespace-pre-wrap text-[15px] leading-relaxed ${m.mine ? "" : "font-letter"}`}>{m.content}</p>
-              <p className={`text-[10px] mt-1.5 ${m.mine ? "text-[#071C31]/60" : "text-[#2C221E]/50"}`}>{time(m.created_at)}</p>
+              <p className={`text-[10px] mt-1.5 ${m.mine ? "text-[#F8F5EF]/60" : "text-[#2C221E]/50"}`}>{time(m.created_at)}</p>
             </div>
           </div>
         ))}

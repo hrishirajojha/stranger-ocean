@@ -26,7 +26,7 @@ export default function Notifications() {
         {(items || []).map((n) => {
           const Icon = ICON[n.type] || Bell;
           return (
-            <Link key={n.id} to={n.link || "/"} data-testid={`notification-${n.id}`} className={`glass rounded-2xl p-4 flex gap-4 items-start hover:bg-white/[0.05] transition-colors ${n.read ? "opacity-75" : ""}`}>
+            <Link key={n.id} to={n.link || "/"} data-testid={`notification-${n.id}`} className={`surface-light rounded-2xl p-4 flex gap-4 items-start hover:shadow-xl transition-shadow ${n.read ? "opacity-75" : ""}`}>
               <span className="w-10 h-10 rounded-full bg-[#D99A78]/15 text-[#D99A78] flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></span>
               <div className="min-w-0">
                 <p className="font-medium text-[15px] flex items-center gap-2">{n.title}{!n.read && <span className="w-1.5 h-1.5 rounded-full bg-[#D99A78]" />}</p>

@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, Quaternion, Vector3, Euler } from "three";
-import { useStore } from "@/lib/store";
+import { runtime, useStore } from "@/lib/store";
 import { sound } from "@/lib/sound";
 import { buildBottle, corkMat, glassMat, paperMat } from "./bottleGeometry";
 
@@ -19,7 +19,7 @@ function HeroInner({ sel }) {
   const cork = useMemo(() => corkMat.clone(), []);
   const group = useRef(), corkRef = useRef(), paperRef = useRef();
   const start = useRef(null), fired = useRef({});
-  const camera = useThree((s) => s.camera);
+  const mainCam = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const v = useMemo(() => ({ fwd: new Vector3(), right: new Vector3(), up: new Vector3(), target: new Vector3(), pos: new Vector3(), q: new Quaternion(), qz: new Quaternion(), e: new Euler() }), []);
 
@@ -30,6 +30,7 @@ function HeroInner({ sel }) {
     const e = (clock.elapsedTime - start.current) * speed;
     const reading = st.phase === "reading";
     const mobile = size.width < 768;
+    const camera = st.oceanMode === "explore" ? runtime.underCam : mainCam;
 
     camera.getWorldDirection(v.fwd);
     v.right.crossVectors(v.fwd, camera.up).normalize();

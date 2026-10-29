@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, CanvasTexture, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, SpriteMaterial, Vector3 } from "three";
 import { runtime, useStore, useTier } from "@/lib/store";
@@ -18,9 +19,11 @@ function rng(seed) {
 function makeData(n) {
   const r = rng(42);
   return Array.from({ length: n }, (_, i) => {
-    const z = -5 - Math.pow((i + r()) / n, 1.15) * 115;
+    const sub = i % 2 === 0;
+    const z = sub ? 3.5 - Math.pow(r(), 0.9) * 30 : -3 - Math.pow((i + r()) / n, 1.15) * 115;
     return {
-      x: (r() - 0.5) * (10 + -z * 1.25), z, shape: r() < 0.62 ? 0 : 1, tint: TINTS[Math.floor(r() * TINTS.length)],
+      x: sub ? (r() - 0.5) * (5 + (8 - z) * 0.95) : (r() - 0.5) * (10 + -z * 1.25), z, depth: sub ? -(0.7 + r() * 3.6) : 0,
+      shape: r() < 0.62 ? 0 : 1, tint: TINTS[Math.floor(r() * TINTS.length)],
       phase: r() * 10, scale: 0.85 + r() * 0.45, yaw: r() * Math.PI * 2,
     };
   });
@@ -70,9 +73,15 @@ export default function Bottles() {
     data.forEach((d, i) => {
       const x = d.x + Math.sin(t * 0.05 + d.phase) * 0.8;
       const z = d.z + Math.cos(t * 0.04 + d.phase) * 0.5;
-      const y = wave(x, z, t) + 0.05;
-      const dx = wave(x + 0.5, z, t) - wave(x - 0.5, z, t), dz = wave(x, z + 0.5, t) - wave(x, z - 0.5, t);
-      e.set(dz * 1.3 + Math.sin(t * 0.7 + d.phase) * 0.05, d.yaw + Math.sin(t * 0.08 + d.phase) * 0.4, Math.PI / 2 - 0.14 + dx * 1.3 + Math.sin(t * 0.9 + d.phase) * 0.07);
+      let y;
+      if (d.depth) {
+        y = d.depth + Math.sin(t * 0.45 + d.phase) * 0.18;
+        e.set(Math.sin(t * 0.21 + d.phase) * 0.35, d.yaw + t * 0.03, Math.PI / 2 - 0.55 + Math.sin(t * 0.33 + d.phase) * 0.3);
+      } else {
+        y = wave(x, z, t) + 0.05;
+        const dx = wave(x + 0.5, z, t) - wave(x - 0.5, z, t), dz = wave(x, z + 0.5, t) - wave(x, z - 0.5, t);
+        e.set(dz * 1.3 + Math.sin(t * 0.7 + d.phase) * 0.05, d.yaw + Math.sin(t * 0.08 + d.phase) * 0.4, Math.PI / 2 - 0.14 + dx * 1.3 + Math.sin(t * 0.9 + d.phase) * 0.07);
+      }
       q.setFromEuler(e);
       p.set(x, y, z);
       if (runtime.positions[i]) runtime.positions[i].copy(p);
@@ -119,6 +128,7 @@ export default function Bottles() {
   return (
     <>
       <ClockTap />
+      {interactive && <HoverLabel />}
       {[0, 1].map((s) => (
         <group key={`${s}-${count}-${tier}`}>
           <instancedMesh ref={paper[s]} args={[geos[s].paper, paperMat, groups[s].length]} frustumCulled={false} />
@@ -137,6 +147,22 @@ export default function Bottles() {
 }
 
 const lastClock = { t: 0 };
+function HoverLabel() {
+  const [idx, setIdx] = useState(-1);
+  const ref = useRef();
+  useFrame(() => {
+    if (runtime.hover !== idx) setIdx(runtime.hover);
+    if (ref.current && idx >= 0 && runtime.positions[idx]) { ref.current.position.copy(runtime.positions[idx]); ref.current.position.y += 0.6; }
+  });
+  if (idx < 0) return null;
+  return (
+    <group ref={ref}>
+      <Html center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+        <div className="glass whitespace-nowrap rounded-full px-4 py-2 text-xs text-[#F8F5EF] tracking-wide" data-testid="bottle-hover-label">A letter is waiting for you</div>
+      </Html>
+    </group>
+  );
+}
 function ClockTap() {
   useFrame(({ clock }) => { lastClock.t = clock.elapsedTime; });
   return null;

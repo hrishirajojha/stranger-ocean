@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { ShieldCheck, Waves } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
@@ -40,44 +41,52 @@ export default function Write() {
 
   return (
     <main data-testid="write-page" className="px-4 sm:px-8 pt-20 md:pt-28 pb-32 md:pb-16 max-w-3xl mx-auto">
-      <header className="mb-6 md:mb-10 fade-up">
-        <p className="eyebrow text-[#D99A78] mb-3">A new bottle</p>
+      <header className="mb-6 md:mb-8 fade-up">
+        <button data-testid="write-back-button" onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm text-[#F8F5EF]/80 hover:text-white mb-5 transition-colors"><ArrowLeft className="w-4 h-4" /> Back</button>
         <h1 className="font-head text-4xl sm:text-5xl lg:text-6xl leading-[1.05]">Write a Letter</h1>
-        <p className="text-sm md:text-lg text-[#9CB8C5] mt-3 max-w-2xl leading-relaxed">Share what's on your mind. It can be a memory, a feeling, a question, or something you've never said out loud.</p>
+        <p className="text-sm md:text-lg text-[#F8F5EF]/80 mt-3 max-w-2xl leading-relaxed">Share what's on your mind. It can be a memory, a feeling, a question, or something you've never said out loud.</p>
       </header>
 
-      <div className="parchment px-5 py-6 sm:px-10 sm:py-10 fade-up" style={{ animationDelay: "0.15s" }}>
-        <input data-testid="write-title-input" value={d.title} maxLength={120} onChange={(e) => setD({ ...d, title: e.target.value })}
-          placeholder="A title, if you like" className="w-full bg-transparent font-head text-2xl sm:text-3xl text-[#2C221E] outline-none placeholder:text-[#2C221E]/35 border-b border-[#2C221E]/15 pb-3 mb-4" />
-        <textarea data-testid="write-content-input" value={d.content} maxLength={MAX} onChange={(e) => setD({ ...d, content: e.target.value })}
-          placeholder="Dear stranger…" rows={10}
-          className="parchment-lines w-full bg-transparent font-letter text-[17px] sm:text-lg text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40 min-h-[38dvh]" />
-        <div className="flex items-center justify-between text-xs mt-2">
-          <span className="text-[#2C221E]/55">{len < MIN ? `${MIN - len} more characters to release` : "Draft saved on this device"}</span>
-          <span data-testid="write-char-count" className={len > MAX - 100 ? "text-[#8B261D]" : "text-[#2C221E]/55"}>{d.content.length}/{MAX}</span>
+      <div className="glass rounded-3xl p-5 sm:p-8 fade-up space-y-5" style={{ animationDelay: "0.15s" }} data-testid="write-form">
+        <label className="block">
+          <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Title (optional)</span>
+          <input data-testid="write-title-input" value={d.title} maxLength={120} onChange={(e) => setD({ ...d, title: e.target.value })}
+            placeholder="A small thought…" className="w-full rounded-xl bg-white/[0.06] border border-white/15 px-4 py-3 font-head text-xl text-[#F8F5EF] outline-none placeholder:text-[#F8F5EF]/40 focus:border-[#F2E5D7]/60 transition-colors" />
+        </label>
+        <label className="block">
+          <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Your letter</span>
+          <div className="parchment px-5 py-4 sm:px-8 sm:py-6">
+            <textarea data-testid="write-content-input" value={d.content} maxLength={MAX} onChange={(e) => setD({ ...d, content: e.target.value })}
+              placeholder="Write your letter here…" rows={10}
+              className="parchment-lines w-full bg-transparent font-letter text-[17px] sm:text-lg text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40 min-h-[34dvh]" />
+            <div className="flex items-center justify-between text-xs mt-1">
+              <span className="text-[#2C221E]/55">{len < MIN ? `${MIN - len} more characters to release` : "Draft saved on this device"}</span>
+              <span data-testid="write-char-count" className={len > MAX - 100 ? "text-[#8B261D]" : "text-[#2C221E]/55"}>{d.content.length}/{MAX}</span>
+            </div>
+          </div>
+        </label>
+        <div>
+          <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Category (optional)</span>
+          <Select value={d.category || "none"} onValueChange={(v) => setD({ ...d, category: v === "none" ? null : v })}>
+            <SelectTrigger data-testid="write-category-select" className="rounded-xl bg-white/[0.06] border-white/15 h-12 text-[#F8F5EF]">
+              <SelectValue placeholder="Select a category" />
+            </SelectTrigger>
+            <SelectContent className="glass-strong border-white/10 text-[#F8F5EF]">
+              <SelectItem value="none" data-testid="write-category-none">No category</SelectItem>
+              {CATS.map((c) => <SelectItem key={c} value={c} data-testid={`write-category-${c.toLowerCase().replace(/\s+/g, "-")}`}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
-      </div>
-
-      <div className="mt-6">
-        <p className="eyebrow text-[#9CB8C5] mb-3">Category (optional)</p>
-        <div className="flex flex-wrap gap-2">
-          {CATS.map((c) => (
-            <button key={c} data-testid={`write-category-${c.toLowerCase().replace(/\s+/g, "-")}`} data-active={d.category === c} className="chip"
-              onClick={() => setD({ ...d, category: d.category === c ? null : c })}>{c}</button>
-          ))}
+        <div className="flex gap-3 items-start text-xs sm:text-sm text-[#F8F5EF]/75" data-testid="write-privacy-reminder">
+          <Lock className="w-4 h-4 text-[#F2E5D7] shrink-0 mt-0.5" strokeWidth={1.5} />
+          <p>Your letter will be shared anonymously. Never include personal information you don't want strangers to see.</p>
         </div>
-      </div>
-
-      <div className="glass rounded-2xl p-4 mt-6 flex gap-3 items-start text-sm text-[#9CB8C5]" data-testid="write-privacy-reminder">
-        <ShieldCheck className="w-5 h-5 text-[#D99A78] shrink-0 mt-0.5" strokeWidth={1.5} />
-        <p>Your letter will be shared anonymously. Never include personal information you don't want strangers to see.</p>
-      </div>
-
-      <div className="sticky bottom-3 md:static mt-6 flex justify-end z-10">
-        <button data-testid="write-letter-submit-button" onClick={release} disabled={busy || !valid}
-          className="btn-peach w-full md:w-auto px-8 py-4 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
-          <Waves className="w-4 h-4" /> {busy ? "Sealing the bottle…" : "Release Into the Ocean"}
-        </button>
+        <div className="sticky bottom-3 md:static flex justify-end z-10">
+          <button data-testid="write-letter-submit-button" onClick={release} disabled={busy || !valid}
+            className="btn-peach w-full md:w-auto px-8 py-4 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+            {busy ? "Sealing the bottle…" : "Release Into the Ocean"} <ArrowRight className="arrow w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <ReleaseOverlay stage={stage} />
@@ -90,7 +99,7 @@ function ReleaseOverlay({ stage }) {
   return (
     <AnimatePresence>
       {stage && (
-        <motion.div data-testid="release-animation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[55] bg-[#071C31]/80 backdrop-blur-md flex items-center justify-center overflow-hidden">
+        <motion.div data-testid="release-animation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[55] bg-[#071C31]/55 backdrop-blur-[3px] flex items-center justify-center overflow-hidden">
           <motion.div className="relative w-[220px] h-[360px]"
             animate={stage === "launch" ? { y: 420, rotate: 70, scale: 0.4, opacity: 0 } : { y: 0, rotate: 0, scale: 1, opacity: 1 }}
             transition={{ duration: 0.9, ease: [0.55, 0, 0.75, 0.2] }}>

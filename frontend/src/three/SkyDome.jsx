@@ -13,7 +13,7 @@ void main(){
 }`;
 
 const frag = `
-uniform vec3 uTop, uHorizon, uLight, uFog, uCloud, uSunDir, uMoonDir;
+uniform vec3 uTop, uHorizon, uLight, uFog, uCloud, uSunDir, uMoonDir, uIsland;
 uniform float uSun, uMoon, uStars, uClouds, uTime;
 varying vec3 vDir;
 float hash(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -45,6 +45,10 @@ void main(){
   c = smoothstep(0.48, 0.86, c) * smoothstep(0.0, 0.18, h) * uClouds;
   vec3 cc = uCloud + uLight * pow(sd, 4.) * 0.35 * uSun;
   col = mix(col, cc, c*0.85);
+  float az = atan(d.x, d.z);
+  float ridge = (fbm(vec2(az*2.6, 1.7))*1.1 - 0.38) * 0.11;
+  ridge *= smoothstep(-0.15, -0.55, cos(az)) * smoothstep(0.08, 0.3, abs(sin(az)));
+  if (h > -0.02 && h < ridge) col = mix(uIsland, uFog, 0.25 + 0.45 * clamp(h / max(ridge, 0.001), 0., 1.));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -53,7 +57,7 @@ export default function SkyDome() {
     vertexShader: vert, fragmentShader: frag, side: BackSide, depthWrite: false, fog: false,
     uniforms: {
       uTop: { value: new Color() }, uHorizon: { value: new Color() }, uLight: { value: new Color() },
-      uFog: { value: new Color() }, uCloud: { value: new Color() }, uSunDir: { value: new Vector3(0, 1, 0) },
+      uFog: { value: new Color() }, uCloud: { value: new Color() }, uIsland: { value: new Color() }, uSunDir: { value: new Vector3(0, 1, 0) },
       uMoonDir: { value: MOON_DIR.clone() }, uSun: { value: 1 }, uMoon: { value: 0 }, uStars: { value: 0 },
       uClouds: { value: 0.5 }, uTime: { value: 0 },
     },
@@ -64,6 +68,7 @@ export default function SkyDome() {
     const u = mat.uniforms;
     u.uTop.value.copy(L.skyTop); u.uHorizon.value.copy(L.skyHorizon); u.uLight.value.copy(L.light);
     u.uFog.value.copy(L.fog); u.uCloud.value.copy(L.cloud); u.uSunDir.value.copy(L.lightDir);
+    u.uIsland.value.copy(L.underDeep).lerp(L.skyTop, 0.35).multiplyScalar(0.75);
     u.uSun.value = L.sun; u.uMoon.value = L.moon; u.uStars.value = L.stars; u.uClouds.value = L.clouds;
     u.uTime.value += dt;
   });

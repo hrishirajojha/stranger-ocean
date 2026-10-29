@@ -1,13 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Trash2, MessageCircle, Heart, BookmarkMinus } from "lucide-react";
+import { Trash2, BookmarkMinus } from "lucide-react";
+import { ago } from "@/components/LetterReader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { http, errMsg } from "@/lib/api";
 import { Page, Empty } from "@/components/Page";
 import { LetterCard } from "./Discover";
 import { ConversationItem } from "./Conversations";
+
+const HUES = { Love: 350, Heartbreak: 15, Family: 30, Friendship: 160, Life: 120, Dreams: 260, Hope: 45, Regrets: 210, "Unspoken Words": 290, "Random Thoughts": 190 };
+function BottleRow({ l, meta, children, testid }) {
+  const h = HUES[l.category] ?? 195;
+  return (
+    <div data-testid={testid} className="flex items-center gap-4 p-4 hover:bg-[#071C31]/[0.03] transition-colors">
+      <div className="w-14 h-14 rounded-xl shrink-0 flex items-center justify-center overflow-hidden"
+        style={{ background: `linear-gradient(180deg, hsl(${h} 45% 72%) 0%, hsl(195 60% 42%) 55%, hsl(205 70% 20%) 100%)` }}>
+        <svg viewBox="0 0 64 64" className="w-8 h-8 text-white/90 -rotate-[25deg]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M26 6h12v6l-1 4v6c6 3 10 8 10 15v19a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V37c0-7 4-12 10-15v-6l-1-4z" /><rect x="25" y="34" width="14" height="14" rx="2" fill="#F2E5D7" stroke="none" /></svg>
+      </div>
+      <Link to={`/letter/${l.id}`} className="min-w-0 flex-1">
+        <p className="font-medium text-[15px] truncate">{l.title || l.content.slice(0, 60)}</p>
+        <p className="text-xs text-[#5a6b77] mt-1 truncate">{meta}</p>
+      </Link>
+      <div className="flex items-center gap-2 shrink-0">{children}</div>
+    </div>
+  );
+}
 
 export default function MyBottles() {
   const [params, setParams] = useSearchParams();
@@ -51,18 +70,13 @@ export default function MyBottles() {
               <Link to="/write" className="btn-peach px-6 py-3 text-sm inline-block">Write a Letter</Link>
             </Empty>
           ) : (
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
+            <div className="surface-light rounded-3xl divide-y divide-[#071C31]/10 overflow-hidden">
               {(mine || []).map((l) => (
-                <LetterCard key={l.id} l={l} testid={`my-letter-${l.id}`}>
-                  <div className="flex items-center gap-3 text-xs text-[#2C221E]/60">
-                    {l.status === "pending_review" && <span className="px-2 py-0.5 rounded-full bg-[#8B261D]/10 text-[#8B261D]" data-testid="my-letter-review-badge">Under review</span>}
-                    {l.status === "published" && <span className="px-2 py-0.5 rounded-full bg-[#163B53]/10 text-[#163B53]">Floating</span>}
-                    <span className="flex items-center gap-1" title="Replies"><MessageCircle className="w-3.5 h-3.5" />{l.reply_count}</span>
-                    <span className="flex items-center gap-1" title="Touched (only you see this)"><Heart className="w-3.5 h-3.5" />{l.touched_count}</span>
-                    <Link to={`/letter/${l.id}`} data-testid={`my-letter-open-${l.id}`} className="underline underline-offset-2 hover:text-[#2C221E]">Open</Link>
-                    <button data-testid={`my-letter-delete-${l.id}`} onClick={() => setToDelete(l)} aria-label="Delete letter" className="p-1 hover:text-[#8B261D]"><Trash2 className="w-4 h-4" /></button>
-                  </div>
-                </LetterCard>
+                <BottleRow key={l.id} l={l} testid={`my-letter-${l.id}`}
+                  meta={<>{l.status === "pending_review" ? <span className="text-[#8B261D]" data-testid="my-letter-review-badge">Under review</span> : "Floating"} · {l.reply_count} {l.reply_count === 1 ? "reply" : "replies"} · {l.touched_count} touched · {ago(l.created_at)}</>}>
+                  <Link to={`/letter/${l.id}`} data-testid={`my-letter-open-${l.id}`} className="text-xs underline underline-offset-2">Open</Link>
+                  <button data-testid={`my-letter-delete-${l.id}`} onClick={() => setToDelete(l)} aria-label="Delete letter" className="p-1.5 rounded-full hover:bg-[#8B261D]/10 hover:text-[#8B261D]"><Trash2 className="w-4 h-4" /></button>
+                </BottleRow>
               ))}
             </div>
           )}
@@ -80,14 +94,12 @@ export default function MyBottles() {
               <Link to="/ocean" className="btn-peach px-6 py-3 text-sm inline-block">Explore the Ocean</Link>
             </Empty>
           ) : (
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-4">
+            <div className="surface-light rounded-3xl divide-y divide-[#071C31]/10 overflow-hidden">
               {(saved || []).map((l) => (
-                <LetterCard key={l.id} l={l} testid={`saved-letter-${l.id}`}>
-                  <div className="flex items-center gap-3 text-xs text-[#2C221E]/60">
-                    <Link to={`/letter/${l.id}`} data-testid={`saved-letter-open-${l.id}`} className="underline underline-offset-2 hover:text-[#2C221E]">Open</Link>
-                    <button data-testid={`saved-letter-remove-${l.id}`} onClick={() => unsave(l.id)} aria-label="Remove from saved" className="p-1 hover:text-[#8B261D]"><BookmarkMinus className="w-4 h-4" /></button>
-                  </div>
-                </LetterCard>
+                <BottleRow key={l.id} l={l} testid={`saved-letter-${l.id}`} meta={<>{l.author} · {l.category || "Uncategorised"} · saved {ago(l.saved_at)}</>}>
+                  <Link to={`/letter/${l.id}`} data-testid={`saved-letter-open-${l.id}`} className="text-xs underline underline-offset-2">Open</Link>
+                  <button data-testid={`saved-letter-remove-${l.id}`} onClick={() => unsave(l.id)} aria-label="Remove from saved" className="p-1.5 rounded-full hover:bg-[#8B261D]/10 hover:text-[#8B261D]"><BookmarkMinus className="w-4 h-4" /></button>
+                </BottleRow>
               ))}
             </div>
           )}
