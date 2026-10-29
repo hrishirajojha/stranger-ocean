@@ -1,0 +1,161 @@
+{
+  "project_name": "Letters to a Stranger",
+  "app_type": "3d_experience / hybrid_fullstack",
+  "archetype": "ORGANIC & LUXURY CINEMATIC",
+  "tech_stack": {
+    "framework": "React.js (JavaScript / JSX)",
+    "styling": "Tailwind CSS + Custom CSS Variables + Glassmorphism",
+    "3d_graphics": "@react-three/fiber, @react-three/drei, three",
+    "motion": "framer-motion, canvas-confetti",
+    "audio": "Web Audio API Browser Sound Synthesizer (Ambient Ocean Waves & Chimes)",
+    "icons": "lucide-react"
+  },
+  "color_palette": {
+    "deep_ocean_blue": "#071C31",
+    "midnight_navy": "#0B243B",
+    "ocean_blue": "#163B53",
+    "sunset_peach": "#D99A78",
+    "warm_sand": "#F2E5D7",
+    "sea_mist": "#9CB8C5",
+    "soft_white": "#F8F5EF",
+    "parchment_bg": "#F4EAD3",
+    "parchment_text": "#2C221E",
+    "wax_seal_red": "#8B261D",
+    "accent_gold": "#D4AF37",
+    "theme_modes": {
+      "morning": {
+        "sky": "#9CB8C5",
+        "ocean_top": "#163B53",
+        "fog": "#D99A78"
+      },
+      "day": {
+        "sky": "#5A8FA8",
+        "ocean_top": "#0B243B",
+        "fog": "#9CB8C5"
+      },
+      "golden_hour": {
+        "sky": "#D99A78",
+        "ocean_top": "#163B53",
+        "fog": "#F2E5D7"
+      },
+      "evening": {
+        "sky": "#163B53",
+        "ocean_top": "#0B243B",
+        "fog": "#071C31"
+      },
+      "night": {
+        "sky": "#071C31",
+        "ocean_top": "#030D17",
+        "fog": "#0B243B"
+      }
+    }
+  },
+  "typography": {
+    "headings": "'Cormorant Garamond', 'Playfair Display', serif",
+    "body": "'Inter', -apple-system, sans-serif",
+    "letters": "'Lora', 'Cormorant Garamond', serif",
+    "size_hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-tight font-serif",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-normal font-serif",
+      "h3": "text-xl sm:text-2xl font-serif",
+      "subtitle": "text-base sm:text-lg text-[#9CB8C5] font-sans tracking-wide",
+      "body": "text-base text-[#F8F5EF] leading-relaxed font-sans",
+      "letter_body": "text-base sm:text-lg text-[#2C221E] leading-loose font-serif italic"
+    }
+  },
+  "layout_and_navigation": {
+    "desktop_floating_nav": {
+      "container": "fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-6 px-6 py-3 rounded-full border border-white/10 bg-[#071C31]/80 backdrop-blur-xl shadow-2xl text-[#F8F5EF]",
+      "links": ["Explore Ocean", "Discover Letters", "Write a Letter", "My Bottles", "Conversations", "Settings"],
+      "identity_badge": "Stranger #2841 (Clickable to view/refresh identity)"
+    },
+    "mobile_bottom_nav": {
+      "container": "md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around py-3 border-t border-white/10 bg-[#071C31]/90 backdrop-blur-xl text-[#F8F5EF]",
+      "items": ["Ocean", "Discover", "Write", "My Bottles", "Conversations"]
+    },
+    "header_overlay_rule": "NEVER use completely transparent backgrounds without backdrop-blur and minimum 80% background color opacity (#071C31/80 or #0B243B/90) to guarantee accessibility contrast."
+  },
+  "core_components_and_views": {
+    "sound_onboarding_modal": {
+      "description": "Initial aesthetic modal popping up before ocean immersion.",
+      "prompt": "Would you like to hear the ocean?",
+      "options": ["Enter with Sound", "Enter Silently"],
+      "features": "Browser Web Audio API wave noise and soft bell/chime generator."
+    },
+    "hero_3d_ocean": {
+      "title": "Letters to a Stranger",
+      "subtitle": "A safe space to share what's in your heart.",
+      "caption": "SOME FEELINGS ARE MEANT TO TRAVEL.",
+      "primary_cta": "Write a Letter",
+      "secondary_cta": "Explore the Ocean",
+      "scene_features": "3D water plane shader, floating glass bottle meshes with glowing parchment inside, orbit controls, camera transition on bottle click, environment time-of-day lighting shift."
+    },
+    "letter_reading_parchment_modal": {
+      "container": "relative max-w-2xl mx-auto p-8 sm:p-12 bg-[#F4EAD3] text-[#2C221E] rounded-xl shadow-2xl border-4 border-[#D99A78]/30 font-serif overflow-hidden",
+      "decorations": "Paper texture noise overlay, subtle burned edge effect, vintage wax seal SVG header, stamp date.",
+      "actions": ["Send Private Reply Request", "Keep / Save Bottle to My Collection", "Release back into Ocean", "Report Content"]
+    },
+    "letter_writing_page": {
+      "title": "Craft Your Letter",
+      "form_elements": [
+        "Recipient Intention (e.g. 'To Someone Feeling Alone', 'To a Fellow Dreamer', 'To the Midnight Thinker')",
+        "Mood Selector (Calm, Heartbroken, Hopeful, Nostalgic, Grateful, Secret)",
+        "Parchment Paper Editor (custom textarea with line guides)",
+        "Wax Seal Picker (Ruby Red, Deep Navy, Ochre Gold, Emerald Green)",
+        "Toggle: Allow Private Replies"
+      ],
+      "release_animation": "3D/CSS bottle cork closing animation -> bottle launching into 3D ocean waves with splash sound effect."
+    },
+    "my_bottles_view": {
+      "tabs": [
+        "My Written Letters (Sent & Floating)",
+        "Received Replies (Private responses)",
+        "Saved Bottles (Favorites from ocean)",
+        "Active Conversations"
+      ]
+    },
+    "conversations_and_chat": {
+      "layout": "Two-panel or responsive tab chat UI.",
+      "request_flow": "Incoming reply requests can be Accepted or Declined.",
+      "chat_style": "Minimalist dark sea theme with parchment message bubbles for accepted stranger chats."
+    },
+    "safety_and_settings_modal": {
+      "safety_tabs": ["Report & Safety Guidelines", "Blocked Strangers List", "Privacy Settings", "Reset Anonymous Identity"],
+      "settings_tabs": ["Sound Volume & Audio Synthesizer Toggle", "Environment Override (Auto Local Time, Morning, Day, Golden Hour, Evening, Night)", "Graphics Quality (Low/High)"]
+    }
+  },
+  "sound_synthesis_specs": {
+    "wave_generator": "Web Audio API pink noise passing through a low-pass FilterNode with LFO modulation (0.1Hz frequency) to simulate rolling waves.",
+    "chime_generator": "GainNode + OscillatorNode with sine wave frequencies (e.g., 528Hz, 639Hz) triggered on bottle click."
+  },
+  "image_urls": {
+    "ocean_sunset_wave": "https://images.unsplash.com/photo-1610205847679-f6435c171701?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHw0fHxvY2VhbiUyMHdhdmVzJTIwc3Vuc2V0JTIwZGFyayUyMG5pZ2h0JTIwc2VhJTIwcGFyY2htZW50JTIwYm90dGxlfGVufDB8fHx8MTc5MzI1Mjk4M3ww&ixlib=rb-4.1.0&q=85",
+    "night_ocean_dark": "https://images.unsplash.com/photo-1546757545-d680d414fbbb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwyfHxvY2VhbiUyMHdhdmVzJTIwc3Vuc2V0JTIwZGFyayUyMG5pZ2h0JTIwc2VhJTIwcGFyY2htZW50JTIwYm90dGxlfGVufDB8fHx8MTc5MzI1Mjk4M3ww&ixlib=rb-4.1.0&q=85",
+    "daytime_ocean_shore": "https://images.unsplash.com/photo-1619364726002-dfd4fdaee5f2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwxfHxvY2VhbiUyMHdhdmVzJTIwc3Vuc2V0JTIwZGFyayUyMG5pZ2h0JTIwc2VhJTIwcGFyY2htZW50JTIwYm90dGxlfGVufDB8fHx8MTc5MzI1Mjk4M3ww&ixlib=rb-4.1.0&q=85"
+  },
+  "testing_attributes": {
+    "rule": "Every button, input, navigation tab, modal trigger, card, and interactive element MUST have a unique data-testid attribute in kebab-case.",
+    "examples": [
+      "data-testid=\"sound-enter-with-sound-button\"",
+      "data-testid=\"sound-enter-silently-button\"",
+      "data-testid=\"desktop-nav-write-letter-link\"",
+      "data-testid=\"hero-write-letter-button\"",
+      "data-testid=\"hero-explore-ocean-button\"",
+      "data-testid=\"letter-read-modal-close-button\"",
+      "data-testid=\"letter-reply-button\"",
+      "data-testid=\"letter-release-bottle-button\"",
+      "data-testid=\"write-letter-submit-button\"",
+      "data-testid=\"my-bottles-tab-written\"",
+      "data-testid=\"conversation-accept-button\"",
+      "data-testid=\"conversation-decline-button\"",
+      "data-testid=\"settings-environment-select\""
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build a single-page React application architecture with clean modular component breakdown under /app/frontend/src/components.",
+    "Ensure Three.js / React Three Fiber scene handles fallback gracefully if WebGL canvas is loading.",
+    "Synthesize ocean wave sounds natively via Web Audio API when user chooses 'Enter with Sound'.",
+    "Persist anonymous device identity (e.g. Stranger #2841) and written letters/conversations in localStorage so user state persists across page refreshes.",
+    "Follow all contrast rules and layout specs strictly."
+  ]
+}
