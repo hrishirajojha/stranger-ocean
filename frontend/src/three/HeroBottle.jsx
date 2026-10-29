@@ -30,7 +30,7 @@ function HeroInner({ sel }) {
     const e = (clock.elapsedTime - start.current) * speed;
     const reading = st.phase === "reading";
     const mobile = size.width < 768;
-    const camera = st.oceanMode === "explore" ? runtime.underCam : mainCam;
+    const camera = mainCam;
 
     camera.getWorldDirection(v.fwd);
     v.right.crossVectors(v.fwd, camera.up).normalize();

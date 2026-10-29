@@ -12,7 +12,7 @@ const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "H
 const CAT_ICON = { Love: Heart, Heartbreak: HeartCrack, Family: Users, Friendship: Handshake, Life: Leaf, Dreams: Sparkles, Hope: Sun, Regrets: History, "Unspoken Words": MessageCircleOff, "Random Thoughts": Shuffle };
 
 function pickCenterBottle() {
-  const cam = runtime.underCam;
+  const cam = runtime.camera;
   let best = -1, score = Infinity;
   runtime.positions.forEach((p, i) => {
     if (!cam) return;

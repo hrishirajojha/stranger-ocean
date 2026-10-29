@@ -1,77 +1,58 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { BackSide, ShaderMaterial, Color, Vector3 } from "three";
+import { BackSide, Color, ShaderMaterial, Vector3 } from "three";
+import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { runtime } from "@/lib/store";
-import { MOON_DIR } from "@/lib/environment";
+import { dirFrom } from "@/lib/environment";
 
-const vert = `
+const nightFrag = `
+uniform vec3 uMoonDir, uTop, uHorizon; uniform float uNight, uMoon, uStars, uTime;
 varying vec3 vDir;
+float hash(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 void main(){
-  vDir = normalize(position);
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_Position = p.xyww;
-}`;
-
-const frag = `
-uniform vec3 uTop, uHorizon, uLight, uFog, uCloud, uSunDir, uMoonDir, uIsland;
-uniform float uSun, uMoon, uStars, uClouds, uTime;
-varying vec3 vDir;
-float hash(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
-float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*n2(p); p*=2.03; a*=.5; } return v; }
-void main(){
-  vec3 d = normalize(vDir);
-  float h = d.y;
-  vec3 col = mix(uHorizon, uTop, pow(clamp(h,0.,1.), 0.42));
-  col = mix(col, uFog, smoothstep(0.04, -0.06, h));
-  float sd = max(dot(d, uSunDir), 0.);
-  col += uLight * (pow(sd, 6.)*0.28 + pow(sd, 60.)*0.35 + pow(sd, 700.)*0.6) * uSun;
-  col += mix(uLight, vec3(1.0, 0.9, 0.76), 0.6) * smoothstep(0.99855, 0.99945, sd) * 1.5 * uSun;
-  float md = max(dot(d, uMoonDir), 0.);
-  float disc = smoothstep(0.99962, 0.99982, md);
-  float crater = fbm(d.xy*900.)*0.16;
-  col += vec3(0.94,0.96,1.0) * disc * (1.2 - crater) * uMoon;
-  col += vec3(0.7,0.78,0.95) * (pow(md, 60.)*0.12 + pow(md, 900.)*0.32 + pow(md, 5000.)*0.35) * uMoon;
-  vec3 sp = d * 380.;
-  vec3 cell = floor(sp);
-  float r = hash(cell);
-  float star = step(0.9965, r) * smoothstep(0.32, 0.0, length(fract(sp)-0.5)) * smoothstep(0.02, 0.25, h);
-  float tw = 0.55 + 0.45*sin(uTime*(1.5+r*3.) + r*80.);
-  col += vec3(0.9,0.94,1.0) * star * tw * uStars * (0.6 + r*0.8);
-  vec2 uv = d.xz / (h + 0.12) * 0.55 + vec2(uTime*0.006, uTime*0.002);
-  float c = fbm(uv*1.4);
-  c = smoothstep(0.48, 0.86, c) * smoothstep(0.0, 0.18, h) * uClouds;
-  vec3 cc = uCloud + uLight * pow(sd, 4.) * 0.35 * uSun;
-  col = mix(col, cc, c*0.85);
-  gl_FragColor = vec4(col, 1.0);
+  vec3 d = normalize(vDir); float h = d.y;
+  vec3 col = mix(uHorizon, uTop, smoothstep(-0.02, 0.45, h));
+  col = mix(col, uHorizon * 1.25, exp(-max(h, 0.0) * 28.0) * 0.6);
+  vec3 cell = floor(d * 380.0);
+  float s = hash(cell);
+  float star = step(0.9972, s) * smoothstep(0.03, 0.2, h);
+  float tw = 0.65 + 0.35 * sin(uTime * (0.6 + s * 2.0) + s * 40.0);
+  col += vec3(0.85, 0.9, 1.0) * star * tw * (s - 0.9972) * 330.0 * uStars;
+  float md = max(dot(d, uMoonDir), 0.0);
+  col += vec3(0.95, 0.96, 1.0) * smoothstep(0.99955, 0.9998, md) * 1.6 * uMoon;
+  col += vec3(0.6, 0.7, 0.9) * (pow(md, 900.0) * 0.35 + pow(md, 60.0) * 0.08) * uMoon;
+  float a = uNight * (h < 0.0 ? 1.0 : 1.0);
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 export default function SkyDome() {
-  const mat = useMemo(() => new ShaderMaterial({
-    vertexShader: vert, fragmentShader: frag, side: BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      uTop: { value: new Color() }, uHorizon: { value: new Color() }, uLight: { value: new Color() },
-      uFog: { value: new Color() }, uCloud: { value: new Color() }, uIsland: { value: new Color() }, uSunDir: { value: new Vector3(0, 1, 0) },
-      uMoonDir: { value: MOON_DIR.clone() }, uSun: { value: 1 }, uMoon: { value: 0 }, uStars: { value: 0 },
-      uClouds: { value: 0.5 }, uTime: { value: 0 },
-    },
+  const sky = useMemo(() => { const s = new Sky(); s.scale.setScalar(9000); s.material.depthWrite = false; return s; }, []);
+  const night = useMemo(() => new ShaderMaterial({
+    side: BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uMoonDir: { value: new Vector3() }, uTop: { value: new Color("#040d1c") }, uHorizon: { value: new Color("#123050") },
+      uNight: { value: 0 }, uMoon: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 } },
+    vertexShader: "varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }",
+    fragmentShader: nightFrag,
   }), []);
+  const sun = useMemo(() => new Vector3(), []);
 
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     const L = runtime.live; if (!L) return;
-    const u = mat.uniforms;
-    u.uTop.value.copy(L.skyTop); u.uHorizon.value.copy(L.skyHorizon); u.uLight.value.copy(L.light);
-    u.uFog.value.copy(L.fog); u.uCloud.value.copy(L.cloud); u.uSunDir.value.copy(L.lightDir);
-    u.uIsland.value.copy(L.underDeep).lerp(L.skyTop, 0.35).multiplyScalar(0.75);
-    u.uSun.value = L.sun; u.uMoon.value = L.moon; u.uStars.value = L.stars; u.uClouds.value = L.clouds;
-    u.uTime.value += dt;
+    const u = sky.material.uniforms;
+    u.turbidity.value = L.turbidity; u.rayleigh.value = L.rayleigh;
+    u.mieCoefficient.value = L.mie; u.mieDirectionalG.value = 0.82;
+    u.sunPosition.value.copy(dirFrom(L.sunElev, L.lightAz, sun));
+    sky.position.copy(camera.position);
+    const n = night.uniforms;
+    n.uMoonDir.value.copy(L.lightDir); n.uNight.value = L.night; n.uMoon.value = L.moon; n.uStars.value = L.stars; n.uTime.value += dt;
   });
 
   return (
-    <mesh material={mat} frustumCulled={false} renderOrder={-1}>
-      <sphereGeometry args={[4000, 48, 24]} />
-    </mesh>
+    <>
+      <primitive object={sky} renderOrder={-2} />
+      <mesh material={night} renderOrder={-1} frustumCulled={false}><sphereGeometry args={[8500, 48, 24]} /></mesh>
+    </>
   );
 }

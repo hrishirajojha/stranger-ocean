@@ -9,7 +9,7 @@ import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeom
 const TINTS = ["#f1fbfd", "#e9f7f9", "#f4fcfb"];
 
 export const wave = (x, z, t) =>
-  0.11 * Math.sin(0.35 * x + t * 1.1) + 0.08 * Math.sin(0.5 * z + t * 0.8 + 1.3) + 0.035 * Math.sin((x + z) * 0.9 + t * 1.7);
+  0.035 * Math.sin(0.3 * x + t * 0.55) + 0.025 * Math.sin(0.42 * z + t * 0.42 + 1.3) + 0.01 * Math.sin((x + z) * 0.8 + t * 0.7);
 
 function rng(seed) {
   let s = seed;
@@ -19,10 +19,9 @@ function rng(seed) {
 function makeData(n) {
   const r = rng(42);
   return Array.from({ length: n }, (_, i) => {
-    const sub = i % 2 === 0;
-    const z = sub ? 3.5 - Math.pow(r(), 0.9) * 30 : -3 - Math.pow((i + r()) / n, 1.15) * 115;
+    const z = 2 - Math.pow((i + r()) / n, 1.3) * 110;
     return {
-      x: sub ? (r() - 0.5) * (5 + (8 - z) * 0.95) : (r() - 0.5) * (10 + -z * 1.25), z, depth: sub ? -(0.7 + r() * 3.6) : 0,
+      x: (r() - 0.5) * (8 + (8 - z) * 1.1), z,
       shape: r() < 0.62 ? 0 : 1, tint: TINTS[Math.floor(r() * TINTS.length)],
       phase: r() * 10, scale: 0.85 + r() * 0.45, yaw: r() * Math.PI * 2,
     };
@@ -71,17 +70,10 @@ export default function Bottles() {
     const t = clock.elapsedTime * (reduced ? 0.35 : 1);
     const { m, q, e, p, s, zero } = tmp;
     data.forEach((d, i) => {
-      const x = d.x + Math.sin(t * 0.05 + d.phase) * 0.8;
-      const z = d.z + Math.cos(t * 0.04 + d.phase) * 0.5;
-      let y;
-      if (d.depth) {
-        y = d.depth + Math.sin(t * 0.45 + d.phase) * 0.18;
-        e.set(Math.sin(t * 0.21 + d.phase) * 0.35, d.yaw + t * 0.03, Math.PI / 2 - 0.55 + Math.sin(t * 0.33 + d.phase) * 0.3);
-      } else {
-        y = wave(x, z, t) + 0.05;
-        const dx = wave(x + 0.5, z, t) - wave(x - 0.5, z, t), dz = wave(x, z + 0.5, t) - wave(x, z - 0.5, t);
-        e.set(dz * 1.3 + Math.sin(t * 0.7 + d.phase) * 0.05, d.yaw + Math.sin(t * 0.08 + d.phase) * 0.4, Math.PI / 2 - 0.14 + dx * 1.3 + Math.sin(t * 0.9 + d.phase) * 0.07);
-      }
+      const x = d.x + Math.sin(t * 0.03 + d.phase) * 0.6;
+      const z = d.z + Math.cos(t * 0.025 + d.phase) * 0.4;
+      const y = 0.04 * d.scale + wave(x, z, t) + Math.sin(t * 0.6 + d.phase) * 0.025;
+      e.set(Math.sin(t * 0.4 + d.phase) * 0.06, d.yaw + Math.sin(t * 0.04 + d.phase) * 0.3, Math.PI / 2 - 0.12 + Math.sin(t * 0.5 + d.phase * 1.7) * 0.05);
       q.setFromEuler(e);
       p.set(x, y, z);
       if (runtime.positions[i]) runtime.positions[i].copy(p);
@@ -149,8 +141,8 @@ function Ripple() {
     const f = runtime.flash, age = clock.elapsedTime - f.t;
     const active = f.idx >= 0 && age >= 0 && age < 2 && runtime.positions[f.idx];
     if (active && lastT.current !== f.t) { lastT.current = f.t; center.copy(runtime.positions[f.idx]); }
-    const surface = center.y > -0.35;
-    const cam = runtime.underCam;
+    const surface = true;
+    const cam = null;
     refs.forEach((r, i) => {
       const m = r.current; if (!m) return;
       const k = age - i * 0.28;
