@@ -133,7 +133,7 @@ export default function Ocean() {
                 className="pointer-events-auto icon-pill !px-6 !py-3.5 !text-sm disabled:opacity-70">
                 <Dices className={`w-5 h-5 ${searching ? "animate-spin" : ""}`} strokeWidth={1.5} /> {searching ? "Searching the waves…" : "Find Me a Letter"} <ArrowRight className="w-4 h-4" />
               </button>
-              <p className="text-[11px] text-[#F8F5EF]/75 tracking-wide text-center md:text-left md:pl-2">
+              <p className="text-[11px] text-[#F8F5EF]/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.7)] tracking-wide text-center md:text-left md:pl-2">
                 {webgl ? <><span className="hidden md:inline">Hover a bottle and click to open it · drag to look around</span><span className="md:hidden">Tap a bottle to open it · drag to look around</span></> : "Choose a bottle below to open it"}
               </p>
             </div>

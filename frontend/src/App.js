@@ -97,8 +97,8 @@ function Shell() {
     <div className="App">
       {webgl ? <OceanCanvas /> : <FallbackOcean />}
       <div className="ocean-dim" style={{ opacity: landing || explore ? 0 : 1 }} />
-      <div className={`app-layer ${explore ? "pointer-events-none" : ""}`}>
-        {landing ? <LandingNav /> : <div className="pointer-events-auto"><AppNav /></div>}
+      <div className={`app-layer ${explore || landing ? "pointer-events-none" : ""}`}>
+        {landing ? <div className="pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}
         {me ? (
           <Routes>
             <Route path="/" element={<Landing />} />

@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only retest of the rebuilt ocean scene (Day/Dusk, Gerstner water, instanced bottles). Tested on desktop at 1920x1080 and mobile at 390x844 with Playwright. Passing: Home renders with ocean-canvas in both Day (?hour=13) and Dusk (?hour=20). The eyebrow text is correct. The scene switcher toggles the active pill and the eyebrow, saves to lts_prefs.env and survives a reload. Both hero CTAs go to the right routes. On /ocean, find-me-a-letter opens ocean-reading-overlay. The next arrow (desktop) and next button (mobile) change the letter, and back-to-ocean closes the overlay. The Heartbreak category filter returned Heartbreak letters. Clicking a bottle on /ocean opens the reader. /settings/environment has only env-auto, env-day and env-dusk, and selecting one updates prefs and the scene. The write release flow works (release-animation, then /ocean with release-success-overlay). Mobile nav works and there is no horizontal overflow. No console errors or shader errors. One failure: clicking a bottle on the Home page does nothing.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js Shell / Home bottle click", "issue": "Clicking a bottle on / does nothing. The .app-layer div (position relative, z-index 2, min-h 100dvh) sits above the fixed ocean canvas. It only gets pointer-events-none on /ocean, not on /, so it catches every pointer event and R3F never sees hover or click. document.elementFromPoint at bottle positions returns DIV.app-layer, and blind clicks leave the URL at /?hour=13. Confirmed RCA: after injecting the CSS '.app-layer{pointer-events:none} .app-layer a,.app-layer button{pointer-events:auto}', hovering a bottle showed the pointer cursor and the click went to /letter/{id}.", "selector": "div.app-layer", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home mobile 390x844 (Dusk)", "issues": ["The landing-period eyebrow ('Dusk on the open sea') is hard to read because it sits on the bright sun glitter path near the horizon.", "The floating sound button (bottom-right) overlaps the right edge of the 'Explore the Ocean' CTA."]},
+      {"screen": "/ocean mobile", "issues": ["The hint 'Tap a bottle to open it · drag to look around' is low contrast over bright water and runs into the sound button."]},
+      {"screen": "Letter reader mobile", "issues": ["The translucent action pills (This touched me / Send a Reply / Save / Next) are low contrast over the bright hero bottle and water below the letter."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_jev_moderation.py", "/app/test_reports/pytest/pytest_jev.xml"],
+  "action_items": [
+    "Fix the Home bottle click in App.js line 100: use className={`app-layer ${explore || landing ? 'pointer-events-none' : ''}`}, then make sure LandingNav's interactive elements still have pointer-events-auto. Landing.jsx already re-enables a and button elements.",
+    "Make the mobile landing eyebrow readable over the sun glitter (text shadow or a darker scrim).",
+    "Move the floating sound button on mobile Home and /ocean so it no longer overlaps the 'Explore the Ocean' CTA and the hint text."
+  ],
+  "critical_code_review_comments": [
+    "OceanWater.jsx useFrame sets a new array to u.uCam.value every frame ([x,0,z]). Use a Vector3 and .set() to avoid allocations and GC on every frame.",
+    "Bottles.jsx calls proxy.computeBoundingSphere() every frame for about 200 instances. Since frustumCulled is effectively off, compute it only on click or raycast, or use a fixed large bounding sphere.",
+    "Bottles.jsx imports Html (drei) for HoverLabel, which re-renders through setState in useFrame. That is acceptable, but cheaper with a ref plus direct DOM updates.",
+    "OceanWater.jsx has a leftover 'void reduced' and an unused clock param.",
+    "Landing.jsx: if the /letters/ocean fetch fails, a bottle click silently falls back to /ocean. That is acceptable, but nothing is logged."
+  ],
+  "updated_files": ["/app/test_reports/iteration_2.json"],
+  "success_rate": {"backend": "N/A (skipped; jev moderation regression 3/3 passed)", "frontend": "92% (11/12 flows; Home bottle click failed)"},
+  "seed_data_creation": "Released one letter titled 'TEST_ocean rebuild' through /write.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Desktop uses letter-next-arrow and mobile uses letter-next-button (md:hidden). To find bottles, scan with mouse.move over y in 760-1060 and check document.body.style.cursor=='pointer', with no waits between moves (long loops hit the 480 s limit). Set localStorage lts_prefs={soundDecided:true} before navigating. Scene switching changes lts_prefs.env; reset it to 'auto' before using ?hour=.",
+  "test_credentials": "No login. /app/memory/test_credentials.md was read."
+}

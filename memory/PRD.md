@@ -22,6 +22,13 @@ Immersive, cinematic, anonymous ocean of human stories: a photorealistic interac
 - Conversations (requests with accept/decline, chat with 3s polling, report, block and leave), My Bottles (four tabs), Notifications (with sound), Settings (profile and private key, privacy, sound, environment, quality, reduced motion), Safety (blocked list), About, Moderation queue (`X-Admin-Key`).
 - Rate limiting, moderation hold queue, auto-hide after 3 reports, WebGL fallback, adaptive quality (PerformanceMonitor and tiers).
 
+## 2026-06 Realistic ocean rebuild
+- The custom ocean shader combines eight Gerstner waves with three scales of ripple detail on a camera-centred polar grid. It has a 2% fresnel reflection of an analytic sky, sun glitter, turquoise light through thin crests, rare whitecaps and horizon haze.
+- There are two scenes, Day (5:00 to 17:30) and Dusk, with a switcher on the home page. Settings offers auto, day or dusk.
+- Bottles are life-size (0.3 m), placed 3 to 20 m away in an even, non-overlapping screen layout. There are 200 on desktop, 150 on lower-end desktops and 90 on mobile. Each bottle is two-thirds underwater, follows the waves with a slight smoothing lag, and comes in clear, green or amber glass. Paper shows handwriting and corks are textured.
+- Film grain and a vignette sit over the scene. The WebGL fallback is a looping, muted night-sea video at /video/night-sea.mp4 (Mixkit).
+- The ocean sound uses a real recording at /audio/ocean.mp3, looped with a crossfade. **The file has not been provided yet, so ambience stays silent.**
+
 ## Backlog
 - P1: Real-time WebSocket delivery instead of polling; code-split the three.js bundle for a faster first load.
 - P1: Polish the sun and moon discs in the morning and night scenes.

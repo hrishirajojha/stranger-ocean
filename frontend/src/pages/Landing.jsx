@@ -34,7 +34,7 @@ export default function Landing() {
       </div>
       <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(90deg, rgba(7,28,49,0.42) 0%, rgba(7,28,49,0.08) 42%, transparent 62%), linear-gradient(0deg, rgba(4,18,32,0.55) 0%, transparent 35%)" }} />
       <div className="relative max-w-2xl md:mt-36 text-center md:text-left mx-auto md:mx-0">
-        <motion.p {...rise(0.4)} className="eyebrow text-[#F2E5D7]/80 mb-4" data-testid="landing-period">{PERIOD_LABEL[period]} on the open sea</motion.p>
+        <motion.p {...rise(0.4)} className="eyebrow text-[#F2E5D7]/90 mb-4 [text-shadow:0_1px_10px_rgba(0,0,0,0.65)]" data-testid="landing-period">{PERIOD_LABEL[period]} on the open sea</motion.p>
         <motion.h1 {...rise(0.6)} className="font-head text-[2.7rem] sm:text-6xl lg:text-[5.2rem] leading-[1] tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" data-testid="landing-title">
           Letters to a Stranger
         </motion.h1>
