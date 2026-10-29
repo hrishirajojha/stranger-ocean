@@ -9,6 +9,13 @@ const Badge = ({ n, testid }) => (n > 0 ? (
   <span data-testid={testid} className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D99A78] text-[#071C31] text-[10px] font-semibold flex items-center justify-center">{n > 9 ? "9+" : n}</span>
 ) : null);
 
+export const MadeWithEmergent = ({ className = "" }) => (
+  <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer" data-testid="made-with-emergent-link"
+    className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] tracking-wide text-[#F8F5EF]/85 bg-[#071C31]/40 border border-white/15 backdrop-blur-md hover:bg-white/10 hover:text-white transition-colors ${className}`}>
+    <span className="w-1.5 h-1.5 rounded-full bg-[#D99A78]" /> Made with Emergent
+  </a>
+);
+
 const Identity = () => {
   const me = useStore((s) => s.me);
   return me ? (
@@ -29,7 +36,7 @@ const BellLink = () => {
 export function LandingNav() {
   return (
     <header className="fixed top-0 inset-x-0 z-40 px-5 sm:px-10 py-5 flex items-center justify-between">
-      <Logo />
+      <div className="flex items-center gap-4"><Logo /><MadeWithEmergent /></div>
       <nav className="hidden md:flex items-center gap-7 text-sm text-[#F8F5EF]/85">
         <NavLink to="/" data-testid="landing-nav-home" className="hover:text-white transition-colors">Home</NavLink>
         <NavLink to="/ocean" data-testid="landing-nav-ocean" className="hover:text-white transition-colors">The Ocean</NavLink>
@@ -64,6 +71,7 @@ function MobileMenu({ testid }) {
               <Icon className="w-4 h-4 opacity-70" strokeWidth={1.5} /> {label}
             </Link>
           ))}
+          <MadeWithEmergent className="!inline-flex mt-6 self-start" />
         </div>
       </SheetContent>
     </Sheet>
@@ -86,7 +94,7 @@ export function AppNav() {
       <header className={`fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3 transition-colors duration-300 ${scrolled ? "glass-strong border-b border-white/10" : ""}`}>
         <div className="md:hidden"><Logo compact /></div>
         <Link to="/" data-testid="tablet-logo-link" aria-label="Home" className="hidden md:block lg:hidden"><WaveMark className="w-8 h-8 text-[#D99A78]" /></Link>
-        <div className="hidden lg:block"><Logo /></div>
+        <div className="hidden lg:flex items-center gap-4"><Logo /><MadeWithEmergent className="!hidden 2xl:!inline-flex" /></div>
         <nav className="hidden md:flex items-center gap-0.5 glass rounded-full p-1.5 absolute left-1/2 -translate-x-1/2">
           <NavLink to="/ocean" end data-testid="desktop-nav-explore" className={active}>Explore</NavLink>
           <button data-testid="desktop-nav-random" onClick={() => navigate("/ocean?random=" + Date.now())} className={`${link} text-[#F8F5EF]/75`}>Random Letter</button>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { AdditiveBlending, CanvasTexture, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, SpriteMaterial, Vector3 } from "three";
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, SpriteMaterial, Vector3 } from "three";
 import { runtime, useStore, useTier } from "@/lib/store";
 import { sound } from "@/lib/sound";
 import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
@@ -111,6 +111,7 @@ export default function Bottles() {
     const i = e.instanceId;
     runtime.flash = { idx: i, t: lastClock.t };
     runtime.hover = -1; document.body.style.cursor = "";
+    sound.play("clink");
     sound.play("select");
     useStore.getState().selectBottle(i, runtime.positions[i].clone());
   };
@@ -118,6 +119,7 @@ export default function Bottles() {
   return (
     <>
       <ClockTap />
+      <Ripple />
       {interactive && <HoverLabel />}
       {[0, 1].map((s) => (
         <group key={`${s}-${count}-${tier}`}>
@@ -137,6 +139,31 @@ export default function Bottles() {
 }
 
 const lastClock = { t: 0 };
+const rippleMats = [0, 1, 2].map(() => new MeshBasicMaterial({ color: "#eaf8ff", transparent: true, opacity: 0, side: DoubleSide, depthWrite: false }));
+const rippleGeo = new RingGeometry(0.46, 0.5, 64);
+function Ripple() {
+  const refs = [useRef(), useRef(), useRef()];
+  const center = useMemo(() => new Vector3(), []);
+  const lastT = useRef(-1);
+  useFrame(({ clock }) => {
+    const f = runtime.flash, age = clock.elapsedTime - f.t;
+    const active = f.idx >= 0 && age >= 0 && age < 2 && runtime.positions[f.idx];
+    if (active && lastT.current !== f.t) { lastT.current = f.t; center.copy(runtime.positions[f.idx]); }
+    const surface = center.y > -0.35;
+    const cam = runtime.underCam;
+    refs.forEach((r, i) => {
+      const m = r.current; if (!m) return;
+      const k = age - i * 0.28;
+      if (!active || k < 0) { rippleMats[i].opacity = 0; return; }
+      m.position.set(center.x, surface ? 0.03 : center.y, center.z);
+      if (surface) m.rotation.set(-Math.PI / 2, 0, 0);
+      else if (cam) m.quaternion.copy(cam.quaternion);
+      m.scale.setScalar(0.5 + k * (surface ? 2.6 : 1.8));
+      rippleMats[i].opacity = Math.max(0, 0.6 * (1 - k / 1.4));
+    });
+  });
+  return refs.map((r, i) => <mesh key={i} ref={r} geometry={rippleGeo} material={rippleMats[i]} renderOrder={4} frustumCulled={false} />);
+}
 function HoverLabel() {
   const [idx, setIdx] = useState(-1);
   const ref = useRef();

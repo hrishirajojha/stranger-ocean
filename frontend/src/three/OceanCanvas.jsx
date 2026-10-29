@@ -11,7 +11,6 @@ import Bottles from "./Bottles";
 import HeroBottle from "./HeroBottle";
 import ReleaseBottle from "./ReleaseBottle";
 import CameraRig from "./CameraRig";
-import LandingBottle from "./LandingBottle";
 import { Bubbles, GodRays, Plankton, SurfaceUnderside, UnderDome } from "./Underwater";
 
 if (!runtime.underCam) runtime.underCam = new PerspectiveCamera(50, 1, 0.05, 2000);
@@ -138,7 +137,6 @@ function Scene3D() {
       <group ref={above}><SkyDome /><OceanWater /><Glow /></group>
       <group ref={under} visible={false}><UnderDome /><SurfaceUnderside /><GodRays /><Bubbles /><Plankton /></group>
       <Bottles />
-      <LandingBottle />
       <HeroBottle />
       <ReleaseBottle />
       <CameraRig />

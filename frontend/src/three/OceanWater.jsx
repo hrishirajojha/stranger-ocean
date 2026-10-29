@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
-import { PlaneGeometry, RepeatWrapping, TextureLoader, Vector3 } from "three";
+import { Color, PlaneGeometry, RepeatWrapping, TextureLoader, Vector3 } from "three";
 import { Water } from "three/examples/jsm/objects/Water.js";
 import { runtime, useStore, useTier } from "@/lib/store";
 
@@ -29,7 +29,8 @@ export default function OceanWater() {
     const u = water.material.uniforms;
     u.time.value += dt * (reduced ? 0.25 : 0.6);
     u.sunDirection.value.copy(L.lightDir);
-    u.sunColor.value.copy(L.light).multiplyScalar(Math.min(1.3, 0.5 + L.lightIntensity * 0.4));
+    u.sunColor.value.copy(L.light).multiplyScalar(Math.min(1.3, 0.5 + L.lightIntensity * 0.4) * (1 + L.moon * 0.9));
+    if (L.moon > 0.01) u.sunColor.value.lerp(new Color("#dfe8ff").multiplyScalar(1.5), L.moon * 0.6);
     u.waterColor.value.copy(L.water);
     u.distortionScale.value = L.distortion;
   });

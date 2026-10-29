@@ -137,6 +137,7 @@ class SoundEngine {
     if (!this.ctx || !this.prefs.enabled || !this.prefs.effects) return;
     if (this.ctx.state === "suspended") this.ctx.resume();
     const S = {
+      clink: () => { this.tone("sine", 2350, 2330, 0.7, 0.05); this.tone("sine", 3720, 3700, 0.45, 0.028, this.fx, 0.005); this.tone("sine", 5110, 5100, 0.25, 0.012, this.fx, 0.01); },
       select: () => { this.tone("sine", 660, 660, 1.2, 0.05); this.tone("sine", 990, 990, 0.9, 0.025, this.fx, 0.04); },
       move: () => this.noise(1.1, "bandpass", 300, 900, 0.05, 0, 0.4),
       cork: () => { this.noise(0.05, "highpass", 1800, 2400, 0.25); this.tone("sine", 520, 170, 0.08, 0.2); },
