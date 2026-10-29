@@ -45,10 +45,6 @@ void main(){
   c = smoothstep(0.48, 0.86, c) * smoothstep(0.0, 0.18, h) * uClouds;
   vec3 cc = uCloud + uLight * pow(sd, 4.) * 0.35 * uSun;
   col = mix(col, cc, c*0.85);
-  float az = atan(d.x, d.z);
-  float ridge = (fbm(vec2(az*2.6, 1.7))*1.1 - 0.38) * 0.11;
-  ridge *= smoothstep(-0.15, -0.55, cos(az)) * smoothstep(0.08, 0.3, abs(sin(az)));
-  if (h > -0.02 && h < ridge) col = mix(uIsland, uFog, 0.25 + 0.45 * clamp(h / max(ridge, 0.001), 0., 1.));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
