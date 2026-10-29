@@ -1,10 +1,13 @@
-import { CylinderGeometry, LatheGeometry, MeshPhysicalMaterial, MeshStandardMaterial, TorusGeometry, Vector2, DoubleSide } from "three";
+import { CylinderGeometry, LatheGeometry, MeshPhysicalMaterial, MeshStandardMaterial, TorusGeometry, Vector2, DoubleSide, Matrix4, Euler, Quaternion, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const PROFILES = [
-  { pts: [[0, 0], [0.25, 0], [0.3, 0.04], [0.31, 0.12], [0.31, 0.74], [0.28, 0.87], [0.17, 0.99], [0.105, 1.07], [0.095, 1.38], [0.115, 1.41], [0.115, 1.46], [0.09, 1.48]], paperY: 0.42, paperH: 0.6 },
-  { pts: [[0, 0], [0.28, 0], [0.37, 0.1], [0.41, 0.3], [0.38, 0.52], [0.24, 0.7], [0.11, 0.79], [0.095, 1.02], [0.11, 1.05], [0.105, 1.1]], paperY: 0.33, paperH: 0.42 },
+  { pts: [[0, 0], [0.26, 0], [0.295, 0.025], [0.305, 0.09], [0.305, 0.8], [0.292, 0.9], [0.24, 0.985], [0.165, 1.06], [0.115, 1.13], [0.1, 1.2], [0.098, 1.46], [0.114, 1.48], [0.114, 1.53], [0.098, 1.545]], bodyMid: 0.5 },
+  { pts: [[0, 0], [0.27, 0], [0.31, 0.03], [0.32, 0.1], [0.32, 0.7], [0.3, 0.8], [0.24, 0.88], [0.16, 0.95], [0.115, 1.01], [0.1, 1.07], [0.098, 1.3], [0.114, 1.32], [0.114, 1.37], [0.098, 1.385]], bodyMid: 0.44 },
 ];
+
+const place = (g, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 }) =>
+  g.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(1, 1, 1)));
 
 export function buildBottle(shape, seg = 20) {
   const p = PROFILES[shape];
@@ -12,19 +15,41 @@ export function buildBottle(shape, seg = 20) {
   const glass = new LatheGeometry(p.pts.map(([r, y]) => new Vector2(r, y)), seg);
   glass.translate(0, -h / 2, 0);
   glass.computeVertexNormals();
-  const roll = new CylinderGeometry(0.16, 0.16, p.paperH, 14, 1);
-  const twine = new TorusGeometry(0.163, 0.012, 6, 18);
-  twine.rotateX(Math.PI / 2);
-  const paper = mergeGeometries([roll.toNonIndexed(), twine.toNonIndexed()]);
-  paper.translate(0, p.paperY - h / 2, 0);
-  const cork = new CylinderGeometry(0.105, 0.085, 0.2, 12);
-  cork.translate(0, h - 0.05 - h / 2, 0);
-  return { glass, paper, cork, h };
+
+  const tilt = 0.32, len = shape === 0 ? 0.98 : 0.86, cy = p.bodyMid + 0.06 - h / 2;
+  const roll = place(new CylinderGeometry(0.075, 0.075, len, 14, 1).toNonIndexed(), { y: cy, x: 0.02, rz: tilt });
+  const paper = roll;
+
+  const k = Math.round(seg / 2) + 6;
+  const parts = [
+    place(new TorusGeometry(0.078, 0.007, 5, k), { y: cy - 0.02, x: 0.025, rx: Math.PI / 2, ry: tilt }),
+    place(new TorusGeometry(0.045, 0.006, 5, 12), { y: cy - 0.02, x: 0.1, z: 0.05, rz: tilt + 0.9 }),
+    place(new TorusGeometry(0.045, 0.006, 5, 12), { y: cy - 0.02, x: 0.1, z: 0.05, rz: tilt - 0.9 }),
+    place(new CylinderGeometry(0.005, 0.005, 0.22, 4), { y: cy - 0.12, x: 0.12, z: 0.06, rz: tilt - 0.35 }),
+    place(new CylinderGeometry(0.005, 0.005, 0.18, 4), { y: cy - 0.11, x: 0.07, z: 0.07, rz: tilt + 0.25 }),
+  ].map((g) => (g.index ? g.toNonIndexed() : g));
+  parts.forEach((g) => { g.deleteAttribute("uv"); });
+  const twine = mergeGeometries(parts);
+
+  const cork = new CylinderGeometry(0.104, 0.09, 0.27, 14);
+  cork.translate(0, h + 0.07 - h / 2, 0);
+  return { glass, paper, twine, cork, h };
 }
 
 export const glassMat = new MeshPhysicalMaterial({
-  color: "#ffffff", transparent: true, opacity: 0.42, roughness: 0.05, metalness: 0.05,
-  clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.5, specularIntensity: 1, depthWrite: false, side: DoubleSide,
+  color: "#f1fbfd", transparent: true, opacity: 0.14, roughness: 0.02, metalness: 0,
+  clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.52, specularIntensity: 1, envMapIntensity: 1.6,
+  depthWrite: false, side: DoubleSide,
 });
-export const paperMat = new MeshStandardMaterial({ color: "#efdfc2", roughness: 0.92, emissive: "#7a5426", emissiveIntensity: 0.22 });
-export const corkMat = new MeshStandardMaterial({ color: "#8b6340", roughness: 1, transparent: true });
+glassMat.onBeforeCompile = (s) => {
+  s.fragmentShader = s.fragmentShader.replace(
+    "#include <dithering_fragment>",
+    `float fres = pow(1.0 - abs(dot(normalize(-vViewPosition), normal)), 2.2);
+     gl_FragColor.rgb += vec3(0.82, 0.95, 1.0) * fres * 0.45;
+     gl_FragColor.a = clamp(gl_FragColor.a + fres * 0.55, 0.0, 0.92);
+     #include <dithering_fragment>`,
+  );
+};
+export const paperMat = new MeshStandardMaterial({ color: "#f2e4c4", roughness: 0.9, emissive: "#6e4c22", emissiveIntensity: 0.18 });
+export const twineMat = new MeshStandardMaterial({ color: "#7a5434", roughness: 1 });
+export const corkMat = new MeshStandardMaterial({ color: "#b88656", roughness: 1, transparent: true });

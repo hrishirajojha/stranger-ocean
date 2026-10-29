@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { DoubleSide, MeshBasicMaterial, Vector3 } from "three";
 import { useStore } from "@/lib/store";
 import { sound } from "@/lib/sound";
-import { buildBottle, corkMat, glassMat, paperMat } from "./bottleGeometry";
+import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
 import { wave } from "./Bottles";
 
 export default function ReleaseBottle() {
@@ -56,7 +56,7 @@ function ReleaseInner() {
   return (
     <>
       <group ref={group}>
-        <mesh geometry={geo.paper} material={paperMat} />
+        <mesh geometry={geo.paper} material={paperMat} /><mesh geometry={geo.twine} material={twineMat} />
         <mesh geometry={geo.cork} material={corkMat} />
         <mesh geometry={geo.glass} material={glassMat} renderOrder={3} />
       </group>

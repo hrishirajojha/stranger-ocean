@@ -4,9 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, CanvasTexture, Color, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, SpriteMaterial, Vector3 } from "three";
 import { runtime, useStore, useTier } from "@/lib/store";
 import { sound } from "@/lib/sound";
-import { buildBottle, corkMat, glassMat, paperMat } from "./bottleGeometry";
+import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
 
-const TINTS = ["#e8f4f3", "#9fbe9b", "#cda56e", "#a6c5d8", "#dfe9e1", "#b9d4c4"];
+const TINTS = ["#f1fbfd", "#e9f7f9", "#f4fcfb"];
 
 export const wave = (x, z, t) =>
   0.11 * Math.sin(0.35 * x + t * 1.1) + 0.08 * Math.sin(0.5 * z + t * 0.8 + 1.3) + 0.035 * Math.sin((x + z) * 0.9 + t * 1.7);
@@ -52,8 +52,8 @@ export default function Bottles() {
   const geos = useMemo(() => [buildBottle(0, tier === "high" ? 22 : 12), buildBottle(1, tier === "high" ? 22 : 12)], [tier]);
   const groups = useMemo(() => [0, 1].map((s) => data.map((d, i) => (d.shape === s ? i : -1)).filter((i) => i >= 0)), [data]);
   const local = useMemo(() => data.map((d, i) => groups[d.shape].indexOf(i)), [data, groups]);
-  const glass = [useRef(), useRef()], paper = [useRef(), useRef()], cork = [useRef(), useRef()];
-  const proxy = useRef(), halo = useRef();
+  const glass = [useRef(), useRef()], paper = [useRef(), useRef()], cork = [useRef(), useRef()], twine = [useRef(), useRef()];
+  const proxy = useRef();
   const tmp = useMemo(() => ({ m: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), p: new Vector3(), s: new Vector3(), zero: new Matrix4().makeScale(0, 0, 0) }), []);
   const interactive = mode === "explore";
 
@@ -85,7 +85,7 @@ export default function Bottles() {
       q.setFromEuler(e);
       p.set(x, y, z);
       if (runtime.positions[i]) runtime.positions[i].copy(p);
-      const hov = runtime.hover === i ? 1.18 : 1;
+      const hov = runtime.hover === i ? 1.06 : 1;
       s.setScalar(d.scale * hov);
       m.compose(p, q, s);
       const hidden = selection && selection.index === i;
@@ -94,23 +94,13 @@ export default function Bottles() {
       const far = camera.position.distanceTo(p) > 75;
       paper[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
       cork[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
+      twine[sh].current?.setMatrixAt(li, hidden || far ? zero : m);
       s.setScalar(Math.max(1.1, 0.9 + camera.position.distanceTo(p) * 0.035));
       m.compose(p, q.identity(), s);
       proxy.current?.setMatrixAt(i, hidden ? zero : m);
     });
-    [glass, paper, cork].forEach((arr) => arr.forEach((r) => r.current && (r.current.instanceMatrix.needsUpdate = true)));
+    [glass, paper, cork, twine].forEach((arr) => arr.forEach((r) => r.current && (r.current.instanceMatrix.needsUpdate = true)));
     if (proxy.current) { proxy.current.instanceMatrix.needsUpdate = true; proxy.current.computeBoundingSphere(); }
-    const h = halo.current;
-    if (h) {
-      const flashing = runtime.flash.idx >= 0 && clock.elapsedTime - runtime.flash.t < 0.8;
-      const idx = flashing ? runtime.flash.idx : runtime.hover;
-      if (idx >= 0 && runtime.positions[idx] && interactive) {
-        h.position.copy(runtime.positions[idx]).y += 0.25;
-        const k = flashing ? 1 + (clock.elapsedTime - runtime.flash.t) * 3 : 1 + Math.sin(clock.elapsedTime * 4) * 0.08;
-        h.scale.setScalar(2.4 * k);
-        h.material.opacity = flashing ? 0.9 * (1 - (clock.elapsedTime - runtime.flash.t) / 0.8) : 0.75;
-      } else h.material.opacity = 0;
-    }
   });
 
   const onOver = (e) => { if (!interactive) return; e.stopPropagation(); runtime.hover = e.instanceId; document.body.style.cursor = "pointer"; };
@@ -132,6 +122,7 @@ export default function Bottles() {
       {[0, 1].map((s) => (
         <group key={`${s}-${count}-${tier}`}>
           <instancedMesh ref={paper[s]} args={[geos[s].paper, paperMat, groups[s].length]} frustumCulled={false} />
+          <instancedMesh ref={twine[s]} args={[geos[s].twine, twineMat, groups[s].length]} frustumCulled={false} />
           <instancedMesh ref={cork[s]} args={[geos[s].cork, corkMat, groups[s].length]} frustumCulled={false} />
           <instancedMesh ref={glass[s]} args={[geos[s].glass, glassMat, groups[s].length]} frustumCulled={false} renderOrder={2} />
         </group>
@@ -141,7 +132,6 @@ export default function Bottles() {
         raycast={interactive ? InstancedMesh.prototype.raycast : noRaycast}
         onPointerOver={onOver} onPointerOut={onOut} onClick={onClick}
       />
-      <sprite ref={halo} material={haloMat} />
     </>
   );
 }

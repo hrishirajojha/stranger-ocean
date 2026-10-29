@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useStore } from "@/lib/store";
-import { buildBottle, corkMat, glassMat, paperMat } from "./bottleGeometry";
+import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
 import { wave } from "./Bottles";
 
 export default function LandingBottle() {
@@ -22,7 +22,7 @@ export default function LandingBottle() {
   });
   return (
     <group ref={ref} scale={0.0001}>
-      <mesh geometry={geo.paper} material={paperMat} />
+      <mesh geometry={geo.paper} material={paperMat} /><mesh geometry={geo.twine} material={twineMat} />
       <mesh geometry={geo.cork} material={corkMat} />
       <mesh geometry={geo.glass} material={glassMat} renderOrder={3} />
       <pointLight color="#ffe2c4" intensity={0.8} distance={3} position={[0.3, 0.3, 0.5]} />

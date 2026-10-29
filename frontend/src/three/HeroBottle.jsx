@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, Quaternion, Vector3, Euler } from "three";
 import { runtime, useStore } from "@/lib/store";
 import { sound } from "@/lib/sound";
-import { buildBottle, corkMat, glassMat, paperMat } from "./bottleGeometry";
+import { buildBottle, corkMat, glassMat, paperMat, twineMat } from "./bottleGeometry";
 
 const ease = (x) => 1 - Math.pow(1 - x, 3);
 
@@ -67,7 +67,7 @@ function HeroInner({ sel }) {
 
   return (
     <group ref={group} position={sel.pos}>
-      <mesh ref={paperRef} geometry={geo.paper} material={paperMat} />
+      <group ref={paperRef}><mesh geometry={geo.paper} material={paperMat} /><mesh geometry={geo.twine} material={twineMat} /></group>
       <mesh ref={corkRef} geometry={geo.cork} material={cork} />
       <mesh geometry={geo.glass} material={glassMat} renderOrder={3} />
       <pointLight color="#ffd8b0" intensity={1.2} distance={3} position={[0.4, 0.2, 0.6]} />

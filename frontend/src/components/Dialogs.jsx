@@ -57,7 +57,7 @@ export function ReplyDialog({ open, onOpenChange, letter }) {
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="reply-dialog" className="parchment border-none max-w-lg w-[calc(100vw-2rem)] p-6 sm:p-8 [&>button]:text-[#2C221E]">
+      <DialogContent data-testid="reply-dialog" className="parchment !fixed border-none max-w-lg w-[calc(100vw-2rem)] p-6 sm:p-8 [&>button]:text-[#2C221E]">
         <DialogTitle className="font-head text-3xl font-normal text-[#2C221E]">Write back to {letter?.author}</DialogTitle>
         <DialogDescription className="text-[#2C221E]/70 text-sm">They'll see your reply and decide whether to start a private conversation. You both stay anonymous.</DialogDescription>
         <textarea data-testid="reply-content-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={6} autoFocus

@@ -12,7 +12,7 @@ const Badge = ({ n, testid }) => (n > 0 ? (
 const Identity = () => {
   const me = useStore((s) => s.me);
   return me ? (
-    <Link to="/settings" data-testid="identity-badge" className="text-xs text-[#9CB8C5] hover:text-[#F8F5EF] transition-colors font-medium tracking-wide">{me.stranger_id}</Link>
+    <Link to="/settings" data-testid="identity-badge" className="text-xs text-[#F8F5EF] hover:text-white transition-colors font-medium tracking-wide px-3 py-1.5 rounded-full bg-[#071C31]/45 backdrop-blur-md border border-white/15">{me.stranger_id}</Link>
   ) : null;
 };
 
@@ -73,11 +73,17 @@ function MobileMenu({ testid }) {
 export function AppNav() {
   const pending = useStore((s) => s.counts.pending_requests);
   const navigate = useNavigate();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 16);
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const link = "px-3.5 py-2 rounded-full text-[13px] transition-colors hover:bg-white/10 whitespace-nowrap";
   const active = ({ isActive }) => `${link} ${isActive ? "bg-white/10 text-white" : "text-[#F8F5EF]/75"}`;
   return (
     <>
-      <header className="fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3">
+      <header className={`fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3 transition-colors duration-300 ${scrolled ? "glass-strong border-b border-white/10" : ""}`}>
         <div className="md:hidden"><Logo compact /></div>
         <Link to="/" data-testid="tablet-logo-link" aria-label="Home" className="hidden md:block lg:hidden"><WaveMark className="w-8 h-8 text-[#D99A78]" /></Link>
         <div className="hidden lg:block"><Logo /></div>
