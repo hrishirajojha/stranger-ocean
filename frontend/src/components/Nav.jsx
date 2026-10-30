@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Bell, Compass, Feather, Inbox, Menu, MessageCircle, Settings, Shuffle, Waves, Info, Shield } from "lucide-react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Bell, Compass, Feather, Inbox, Mail, Menu, MessageCircle, Settings, Shuffle, Waves, Info, Shield } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useStore } from "@/lib/store";
 import { Logo, WaveMark } from "./Logo";
 
-const Badge = ({ n, testid }) => (n > 0 ? (
-  <span data-testid={testid} className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D99A78] text-[#071C31] text-[10px] font-semibold flex items-center justify-center">{n > 9 ? "9+" : n}</span>
-) : null);
+const Seal = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="wax-seal">{n > 9 ? "9+" : n}</span> : null);
 
 export const MadeWithEmergent = ({ className = "" }) => (
   <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer" data-testid="made-with-emergent-link"
@@ -26,9 +25,9 @@ const Identity = () => {
 const BellLink = () => {
   const unread = useStore((s) => s.counts.unread);
   return (
-    <Link to="/notifications" data-testid="nav-notifications-link" aria-label="Notifications" className="relative p-2 rounded-full hover:bg-white/10 transition-colors">
+    <Link to="/notifications" data-testid="nav-notifications-link" aria-label="Notifications" className="relative w-10 h-10 flex items-center justify-center rounded-full text-[#F8F5EF]/80 hover:text-[#F8F5EF] transition-colors">
       <Bell className="w-[18px] h-[18px]" strokeWidth={1.5} />
-      <Badge n={unread} testid="nav-notifications-badge" />
+      <Seal n={unread} testid="nav-notifications-badge" />
     </Link>
   );
 };
@@ -55,7 +54,7 @@ function MobileMenu({ testid }) {
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   const items = [["/", "Home", Waves], ["/ocean", "The Ocean", Compass], ["/discover", "Explore Letters", Shuffle], ["/write", "Write a Letter", Feather],
-    ["/bottles", "My Bottles", Inbox], ["/conversations", "Conversations", MessageCircle], ["/notifications", "Notifications", Bell],
+    ["/bottles", "My Bottles", Inbox], ["/conversations", "Letters", MessageCircle], ["/notifications", "Notifications", Bell],
     ["/settings", "Settings", Settings], ["/safety", "Safety", Shield], ["/about", "About", Info]];
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -78,46 +77,87 @@ function MobileMenu({ testid }) {
   );
 }
 
+const WAVE_D = "M2 5.6 C 6.5 2.3, 10.5 2.9, 14.5 5.2 S 22.5 8.6, 27.5 5.3 S 35.5 2.2, 40 4.8 S 46.5 7.9, 50 5";
+export function WaveUnderline({ className = "" }) {
+  return (
+    <svg viewBox="0 0 52 9" className={`nav-wave ${className}`} fill="none" aria-hidden data-testid="nav-active-wave">
+      <motion.path d={WAVE_D} stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+        initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 0.9 }} transition={{ duration: 0.4, ease: "easeOut" }} />
+    </svg>
+  );
+}
+
+const BottleIcon = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M10 2.5h4" /><path d="M10.6 2.5v3.4c0 .5-.3 1-.7 1.3C8.1 8.3 7 10 7 12v7a2.5 2.5 0 0 0 2.5 2.5h5A2.5 2.5 0 0 0 17 19v-7c0-2-1.1-3.7-2.9-4.8-.4-.3-.7-.8-.7-1.3V2.5" /><path d="M9.8 13.2h4.4v4.3H9.8z" />
+  </svg>
+);
+
+const useNavCounts = () => {
+  const c = useStore((s) => s.counts);
+  return { letters: (c.letters_unread || 0) + (c.pending_requests || 0), bottles: c.bottles_unread || 0 };
+};
+
+function NavItem({ to, label, Icon, seal, testid, end, tab }) {
+  return (
+    <NavLink to={to} end={end} data-testid={testid} className={({ isActive }) => `nav-item ${tab ? "nav-item-tab" : ""} ${isActive ? "is-active" : ""}`}>
+      {({ isActive }) => (
+        <>
+          <span className="nav-ico relative"><Icon className="w-[18px] h-[18px]" strokeWidth={1.5} />{seal}</span>
+          <span className={tab ? "text-[10.5px]" : ""}>{label}</span>
+          {isActive && <WaveUnderline />}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+function WriteTag() {
+  return (
+    <NavLink to="/write" data-testid="desktop-nav-write" className={({ isActive }) => `nav-tag ${isActive ? "is-active" : ""}`}>
+      {({ isActive }) => (
+        <>
+          <Feather className="w-3.5 h-3.5" strokeWidth={1.6} /> Write
+          {isActive && <WaveUnderline />}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+const GearLink = () => (
+  <NavLink to="/settings" data-testid="nav-settings-link" aria-label="Settings"
+    className={({ isActive }) => `nav-frost w-10 h-10 rounded-full flex items-center justify-center transition-colors ${isActive ? "text-[#F8F5EF]" : "text-[#F8F5EF]/80 hover:text-[#F8F5EF]"}`}>
+    <Settings className="w-[18px] h-[18px]" strokeWidth={1.5} />
+  </NavLink>
+);
+
 export function AppNav() {
-  const pending = useStore((s) => s.counts.pending_requests);
-  const navigate = useNavigate();
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 16);
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
-  const link = "px-3.5 py-2 rounded-full text-[13px] transition-colors hover:bg-white/10 whitespace-nowrap";
-  const active = ({ isActive }) => `${link} ${isActive ? "bg-white/10 text-white" : "text-[#F8F5EF]/75"}`;
+  const { letters, bottles } = useNavCounts();
   return (
     <>
-      <header className={`fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3 transition-colors duration-300 ${scrolled ? "glass-strong border-b border-white/10" : ""}`}>
+      <header className="reading-fade fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3">
         <div className="md:hidden"><Logo compact /></div>
         <Link to="/" data-testid="tablet-logo-link" aria-label="Home" className="hidden md:block lg:hidden"><WaveMark className="w-8 h-8 text-[#D99A78]" /></Link>
         <div className="hidden lg:flex items-center gap-4"><Logo /><MadeWithEmergent className="!hidden 2xl:!inline-flex" /></div>
-        <nav className="hidden md:flex items-center gap-0.5 glass rounded-full p-1.5 absolute left-1/2 -translate-x-1/2">
-          <NavLink to="/ocean" end data-testid="desktop-nav-explore" className={active}>Explore</NavLink>
-          <button data-testid="desktop-nav-random" onClick={() => navigate("/ocean?random=" + Date.now())} className={`${link} text-[#F8F5EF]/75`}>Random Letter</button>
-          <NavLink to="/write" data-testid="desktop-nav-write" className={active}>Write<span className="hidden lg:inline"> a Letter</span></NavLink>
-          <NavLink to="/bottles" data-testid="desktop-nav-bottles" className={active}>My Bottles</NavLink>
-          <NavLink to="/conversations" data-testid="desktop-nav-conversations" className={({ isActive }) => `${active({ isActive })} relative`}>
-            Conversations<Badge n={pending} testid="desktop-nav-requests-badge" />
-          </NavLink>
-          <NavLink to="/settings" data-testid="desktop-nav-settings" aria-label="Settings" className={active}><Settings className="w-4 h-4" strokeWidth={1.5} /></NavLink>
+        <nav data-testid="desktop-nav" className="hidden md:flex items-center gap-1 nav-frost rounded-full px-2 py-1.5 absolute left-1/2 -translate-x-1/2">
+          <NavItem to="/ocean" end label="Ocean" Icon={Waves} testid="desktop-nav-ocean" />
+          <WriteTag />
+          <NavItem to="/bottles" label="My Bottles" Icon={BottleIcon} testid="desktop-nav-bottles" seal={<Seal n={bottles} testid="desktop-nav-bottles-seal" />} />
+          <NavItem to="/conversations" label="Letters" Icon={Mail} testid="desktop-nav-letters" seal={<Seal n={letters} testid="desktop-nav-letters-seal" />} />
         </nav>
-        <div className="flex items-center gap-1 md:gap-3">
+        <div className="flex items-center gap-1.5 md:gap-2">
           <span className="hidden xl:inline"><Identity /></span>
           <BellLink />
-          <MobileMenu testid="app-mobile-menu-button" />
+          <GearLink />
         </div>
       </header>
-      <MobileBottomNav />
+      <MobileBottomNav letters={letters} bottles={bottles} />
     </>
   );
 }
 
-function MobileBottomNav() {
-  const pending = useStore((s) => s.counts.pending_requests);
+function MobileBottomNav({ letters, bottles }) {
   const [typing, setTyping] = useState(false);
   useEffect(() => {
     const isField = (el) => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type === "text"));
@@ -127,20 +167,13 @@ function MobileBottomNav() {
     return () => { document.removeEventListener("focusin", on); document.removeEventListener("focusout", off); };
   }, []);
   if (typing) return null;
-  const items = [["/ocean", "Ocean", Waves], ["/discover", "Discover", Compass], ["/write", "Write", Feather], ["/bottles", "My Bottles", Inbox], ["/conversations", "Chats", MessageCircle]];
   return (
-    <nav data-testid="mobile-bottom-nav" className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-strong border-t border-white/10 pb-safe">
-      <div className="grid grid-cols-5">
-        {items.map(([to, label, Icon]) => (
-          <NavLink key={to} to={to} end={to === "/ocean"} data-testid={`mobile-nav-${label.toLowerCase().replace(/\s+/g, "-")}`}
-            className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10.5px] tracking-wide transition-colors ${isActive ? "text-[#D99A78]" : "text-[#F8F5EF]/70"}`}>
-            <span className="relative">
-              {to === "/write" ? <span className="flex items-center justify-center w-9 h-9 -mt-1 rounded-full bg-[#D99A78] text-[#071C31]"><Icon className="w-4 h-4" strokeWidth={1.8} /></span> : <Icon className="w-5 h-5" strokeWidth={1.5} />}
-              {to === "/conversations" && <Badge n={pending} testid="mobile-nav-requests-badge" />}
-            </span>
-            {to !== "/write" && label}
-          </NavLink>
-        ))}
+    <nav data-testid="mobile-bottom-nav" className="reading-fade md:hidden fixed z-40 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom,0px))] nav-frost rounded-full">
+      <div className="grid grid-cols-4">
+        <NavItem tab to="/ocean" end label="Ocean" Icon={Waves} testid="mobile-nav-ocean" />
+        <NavItem tab to="/write" label="Write" Icon={Feather} testid="mobile-nav-write" />
+        <NavItem tab to="/bottles" label="Bottles" Icon={BottleIcon} testid="mobile-nav-bottles" seal={<Seal n={bottles} testid="mobile-nav-bottles-seal" />} />
+        <NavItem tab to="/conversations" label="Letters" Icon={Mail} testid="mobile-nav-letters" seal={<Seal n={letters} testid="mobile-nav-letters-seal" />} />
       </div>
     </nav>
   );

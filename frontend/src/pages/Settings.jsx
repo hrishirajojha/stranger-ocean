@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { PERIOD_LABEL } from "@/lib/environment";
 import { Page } from "@/components/Page";
 
-const TABS = [["profile", "Profile"], ["privacy", "Privacy"], ["environment", "Environment"]];
+const TABS = [["profile", "Profile"], ["privacy", "Privacy"], ["sound", "Sound"], ["environment", "Environment"]];
 const Card = ({ title, children, desc }) => (
   <section className="surface-light rounded-2xl p-5 sm:p-7 mb-5">
     <h2 className="font-head text-2xl mb-1">{title}</h2>
@@ -22,7 +22,7 @@ export default function Settings() {
   const { tab = "profile" } = useParams();
   const navigate = useNavigate();
   return (
-    <Page testid="settings-page" eyebrow="Settings" title="Your quiet corner" subtitle="Tune how the ocean looks and who can reach you.">
+    <Page testid="settings-page" eyebrow="Settings" title="Your quiet corner" subtitle="Tune how the ocean sounds, looks, and who can reach you.">
       <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 mb-8">
         <div className="glass rounded-full p-1 flex w-max">
           {TABS.map(([v, l]) => (
@@ -33,6 +33,7 @@ export default function Settings() {
       </div>
       {tab === "profile" && <Profile />}
       {tab === "privacy" && <Privacy />}
+      {tab === "sound" && <SoundSettings />}
       {tab === "environment" && <Environment />}
     </Page>
   );
@@ -119,6 +120,7 @@ function Privacy() {
     ["allow_messages", "Receive messages in open conversations", "Pause all incoming messages without leaving conversations."],
     ["notify_replies", "Notify me about replies and requests", null],
     ["notify_messages", "Notify me about new messages", null],
+    ["notify_sound", "Play a soft chime for notifications", null],
   ];
   return (
     <>
@@ -139,6 +141,29 @@ function Privacy() {
         </ul>
       </Card>
     </>
+  );
+}
+
+function SoundSettings() {
+  const prefs = useStore((s) => s.prefs);
+  const setPrefs = useStore((s) => s.setPrefs);
+  const rows = [["soundOn", "Sound", "Mute or unmute everything."], ["ambientOn", "Ocean ambience", "A quiet, looping open sea."], ["effectsOn", "Effects", "Soft cork, paper and glass sounds as you open bottles."]];
+  return (
+    <Card title="Sound" desc="Sound starts after your first tap or key press. The app works fully in silence.">
+      <div className="space-y-4">
+        {rows.map(([k, label, desc]) => (
+          <label key={k} className="flex items-center justify-between gap-4">
+            <span><span className="block text-sm">{label}</span><span className="block text-xs text-[#9CB8C5]">{desc}</span></span>
+            <Switch data-testid={`settings-sound-${k}`} checked={!!prefs[k]} onCheckedChange={(v) => setPrefs({ [k]: v })} />
+          </label>
+        ))}
+        <label className="block">
+          <span className="block text-sm mb-2">Volume</span>
+          <input type="range" min="0" max="1" step="0.05" value={prefs.volume} onChange={(e) => setPrefs({ volume: parseFloat(e.target.value) })}
+            data-testid="settings-sound-volume" aria-label="Volume" className="w-full accent-[#F2E5D7]" />
+        </label>
+      </div>
+    </Card>
   );
 }
 

@@ -15,19 +15,21 @@ function CategoryPill() {
   const category = useStore((s) => s.oceanCategory);
   const setCategory = useStore((s) => s.setOceanCategory);
   return (
-    <div className="reading-fade fixed inset-x-0 top-[76px] md:top-[92px] flex justify-center px-4 pointer-events-none z-20">
+    <div className="reading-fade fixed left-4 md:left-8 top-[72px] md:top-[88px] pointer-events-none z-20">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <button type="button" data-testid="ocean-category-pill" className="pointer-events-auto glass rounded-full pl-5 pr-4 min-h-[44px] text-sm text-[#F8F5EF]/90 hover:text-white flex items-center gap-2 transition-colors">
-            {category || "All letters"} <ChevronDown className="w-4 h-4 opacity-70" />
+          <button type="button" data-testid="ocean-category-pill" className="pointer-events-auto nav-frost rounded-full pl-4 pr-3 min-h-[44px] text-[#F8F5EF]/85 hover:text-[#F8F5EF] flex items-baseline gap-1.5 transition-colors">
+            <span className="text-xs font-medium">Letters about</span>
+            <span className="font-head italic text-lg leading-none" data-testid="ocean-category-label">{category || "anything"}</span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-70 self-center" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" sideOffset={8} data-testid="ocean-category-menu"
-          className="w-56 max-h-[min(60vh,26rem)] overflow-y-auto rounded-2xl border-white/15 bg-[rgba(7,28,49,0.82)] backdrop-blur-xl text-[#F8F5EF] p-1.5">
+        <DropdownMenuContent align="start" sideOffset={8} data-testid="ocean-category-menu"
+          className="nav-frost w-56 max-h-[min(60vh,26rem)] overflow-y-auto rounded-2xl !border-[rgba(248,245,239,0.22)] !bg-[rgba(10,30,50,0.45)] text-[#F8F5EF] p-1.5">
           {[null, ...CATS].map((c) => (
             <DropdownMenuItem key={slug(c)} onSelect={() => setCategory(c)} data-testid={`ocean-category-${slug(c)}`}
-              className="rounded-xl min-h-[40px] px-3 text-sm flex items-center justify-between focus:bg-white/10 focus:text-white cursor-pointer">
-              {c || "All letters"} {category === c && <Check className="w-4 h-4" />}
+              className="rounded-xl min-h-[40px] px-3 font-head italic text-[17px] flex items-center justify-between focus:bg-white/10 focus:text-white cursor-pointer">
+              {c || "anything"} {category === c && <Check className="w-4 h-4" />}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

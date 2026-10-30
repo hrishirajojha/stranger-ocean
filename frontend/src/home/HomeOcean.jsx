@@ -5,6 +5,7 @@ import { Bookmark, BookmarkCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { http, errMsg } from "@/lib/api";
+import { sound } from "@/lib/sound";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
 import FallbackOcean from "@/components/FallbackOcean";
@@ -75,7 +76,7 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
   const save = async () => {
     try {
       const { data } = letter.saved ? await http.delete(`/letters/${letter.id}/save`) : await http.post(`/letters/${letter.id}/save`);
-      if (data.saved) { toast.success("Saved to My Bottles"); }
+      if (data.saved) { sound.play("paper-tuck"); toast.success("Saved to My Bottles"); }
       onLetter({ ...letter, saved: data.saved });
     } catch (e) { toast.error(errMsg(e)); }
   };
@@ -115,7 +116,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState(null);
   const [open, setOpen] = useState(false);
-  const pending = useRef(null);
+  const pending = useRef(null), unrolled = useRef(false);
   const lettersRef = useRef([]);
   const modeRef = useRef(mode); modeRef.current = mode;
   const grain = useMemo(grainUrl, []);
@@ -125,7 +126,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
 
   const close = () => {
     const o = oceanRef.current; if (!o || u.get() < 1) return;
-    setOpen(false);
+    setOpen(false); sound.play("paper-unroll");
     if (reduce) animate(u, 0, { duration: 0.4, onComplete: () => o.release() });
     else o.release();
   };
@@ -163,15 +164,17 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         onPick: (id) => {
           const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
           pending.current = null;
-          document.body.dataset.reading = "true";
+          document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true);
           setPicked(ref?.content ? ref : null);
           if (ref && !ref.content) http.get(`/letters/${ref.id}`).then(({ data }) => setPicked(data)).catch(() => {});
         },
         onProgress: (v) => {
+          if (v >= 1 && !unrolled.current) { unrolled.current = true; sound.play("paper-unroll"); }
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);
         },
-        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; },
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); },
+        onSound: (n) => sound.play(n, n === "bottle-splash" ? 0.4 : 0.5),
         onScene: (k) => useStore.setState({ homeScene: k }),
       });
       oceanRef.current = o;

@@ -1,5 +1,5 @@
 // Port of letters-ocean.html (three r147 globals): day & dusk with a clickable sun.
-export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode0 = "home", canPick, onPick, onProgress, onClosed, onScene }) {
+export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode0 = "home", canPick, onPick, onSound, onProgress, onClosed, onScene }) {
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
   const SPEED = reduceMotion ? 0.35 : 1.0;
   const disposables = [];
@@ -283,6 +283,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   function switchTo(k) {
     if (!STATES[k] || k === current || trans) return false;
     const from = current; current = k; onScene?.(k);
+    if (from !== null) onSound?.("sun-shimmer");
     if (reduceMotion || from === null) { applyState(mixStates(STATES[k], STATES[k], 1)); refreshEnv(); return true; }
     trans = { from, to: k, p: 0, env: 0 };
     return true;
@@ -331,6 +332,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     const u = b.userData;
     seq = { b, t: 0, dir: 1 };
     onPick(u.id);
+    onSound?.("bottle-lift");
     if (reduceMotion) { seq.t = T.end; lastU = 1; onProgress(1); return; }
     scene.add(u.scroll);
     u.scrollMats.forEach((mt) => { mt.transparent = true; mt.opacity = 1; mt.needsUpdate = true; });
@@ -344,6 +346,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
       u.cork.position.set(0, u.corkY, 0); u.cork.rotation.y = 0;
     }
     u.read = true; seq = null; lastU = -1;
+    onSound?.("bottle-splash");
     onProgress(0); onClosed();
   }
   const release = () => {
@@ -366,7 +369,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
       hovered = null; sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default"; return;
     }
     setRay(e);
+    const prevHover = hovered;
     hovered = hitBottle();
+    if (hovered && hovered !== prevHover) onSound?.("glass-tink");
     sunHover = !hovered && !trans && raycaster.intersectObject(sunHit).length > 0;
     canvas.style.cursor = hovered || sunHover ? "pointer" : "default";
     tipEl.textContent = sunHover ? "Tap the sun" : "Read this letter";
@@ -470,7 +475,12 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     upV.set(0, 1, 0).applyQuaternion(camera.quaternion);
 
     if (seq && !reduceMotion) {
+      const pt = seq.t;
       seq.t = THREE.MathUtils.clamp(seq.t + dt * seq.dir * (seq.dir > 0 ? 1 : 1.15), 0, T.end);
+      if (seq.dir > 0) {
+        if (pt < T.u0 && seq.t >= T.u0) onSound?.("cork-pop");
+        if (pt < T.s0 && seq.t >= T.s0) onSound?.("paper-slide");
+      } else if (pt > T.u0 && seq.t <= T.u0) onSound?.("cork-close");
     }
 
     for (const b of bottles.list) {

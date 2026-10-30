@@ -7,6 +7,8 @@ import { useStore } from "@/lib/store";
 import { ensureIdentity, http } from "@/lib/api";
 import { hourFor, periodOf } from "@/lib/environment";
 import FallbackOcean from "@/components/FallbackOcean";
+import { sound } from "@/lib/sound";
+import { SoundButton } from "@/components/SoundButton";
 import { AppNav, LandingNav } from "@/components/Nav";
 import HomeOcean from "@/home/HomeOcean";
 import Landing from "@/pages/Landing";
@@ -44,6 +46,17 @@ function useReducedMotionClass() {
   useEffect(() => { document.documentElement.classList.toggle("reduce-motion", !!reduced); }, [reduced]);
 }
 
+function useSoundBoot() {
+  const { soundOn, volume, ambientOn, effectsOn } = useStore((s) => s.prefs);
+  useEffect(() => { sound.setPrefs({ enabled: soundOn, volume, ambient: ambientOn, effects: effectsOn }); }, [soundOn, volume, ambientOn, effectsOn]);
+  useEffect(() => {
+    const start = () => sound.start();
+    window.addEventListener("pointerdown", start);
+    window.addEventListener("keydown", start);
+    return () => { window.removeEventListener("pointerdown", start); window.removeEventListener("keydown", start); };
+  }, []);
+}
+
 function useIdentityAndCounts() {
   const me = useStore((s) => s.me);
   const setMe = useStore((s) => s.setMe);
@@ -57,6 +70,7 @@ function useIdentityAndCounts() {
         const { data } = await http.get("/notifications/unread-count");
         setCounts(data);
         if (latest.current !== undefined && data.latest_id && data.latest_id !== latest.current && data.unread > 0) {
+          if (me.settings?.notify_sound) sound.play("chime-soft");
           toast("A new message arrived from the sea", { description: "Check your notifications." });
         }
         latest.current = data.latest_id;
@@ -77,6 +91,7 @@ function Shell() {
   const explore = loc.pathname === "/ocean";
   useEnvironmentClock();
   useReducedMotionClass();
+  useSoundBoot();
   useIdentityAndCounts();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const onEmptyCategory = (c) => { toast(`No letters about ${c} yet`, { description: "Showing all letters instead." }); useStore.setState({ oceanCategory: null }); };
@@ -114,6 +129,7 @@ function Shell() {
           </div>
         )}
       </div>
+      <SoundButton landing={landing} />
       <Toaster theme="dark" position="top-center" />
     </div>
   );

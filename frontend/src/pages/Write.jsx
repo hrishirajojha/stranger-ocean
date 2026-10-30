@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { sound } from "@/lib/sound";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http, errMsg } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -37,7 +38,7 @@ export default function Write() {
       setStage("roll");
       setTimeout(() => setStage("bottle"), reduced ? 50 : 900);
       setTimeout(() => { setStage("cork"); }, reduced ? 100 : 1900);
-      setTimeout(() => { setStage("launch"); }, reduced ? 150 : 2500);
+      setTimeout(() => { setStage("launch"); sound.play("letter-release"); }, reduced ? 150 : 2500);
       setTimeout(() => navigate("/ocean", { state: { released: true } }), reduced ? 300 : 3400);
     } catch (e) {
       if (careCode(e) === "crisis") setCare("choice"); else toast.error(errMsg(e));

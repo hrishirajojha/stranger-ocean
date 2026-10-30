@@ -637,7 +637,10 @@ async def unread_count(user=Depends(current_user)):
     n = await db.notifications.count_documents({"user_id": user["id"], "read": False})
     pending = await db.conversations.count_documents({"author_id": user["id"], "status": "pending"})
     latest = await db.notifications.find_one({"user_id": user["id"]}, {"_id": 0, "id": 1}, sort=[("created_at", -1)])
-    return {"unread": n, "pending_requests": pending, "latest_id": latest["id"] if latest else None}
+    letters = await db.notifications.count_documents({"user_id": user["id"], "read": False, "type": {"$in": ["request", "accepted", "message"]}})
+    bottles = await db.notifications.count_documents({"user_id": user["id"], "read": False, "type": "touched"})
+    return {"unread": n, "pending_requests": pending, "letters_unread": letters, "bottles_unread": bottles,
+            "latest_id": latest["id"] if latest else None}
 
 
 @api.post("/notifications/read-all")

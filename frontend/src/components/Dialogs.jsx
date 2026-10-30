@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { http, errMsg } from "@/lib/api";
+import { sound } from "@/lib/sound";
 import { ReplyCare, careCode } from "./SupportPanel";
 
 export const REASONS = ["Harassment", "Threats", "Hate speech", "Spam", "Explicit content", "Scam", "Personal information", "Self-harm concern", "Other"];
@@ -48,6 +49,7 @@ export function ReplyDialog({ open, onOpenChange, letter }) {
     setBusy(true); setCare(null);
     try {
       const { data } = await http.post(`/letters/${letter.id}/reply`, { content: text, acknowledge_crisis: ack });
+      sound.play("paper-tuck");
       toast.success("Your reply is drifting toward them.", {
         description: data.demo_author ? "This is a demo letter, its author is a sample account and may never answer." : "If they accept, a private conversation will open.",
       });
