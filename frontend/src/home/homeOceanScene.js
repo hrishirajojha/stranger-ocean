@@ -16,8 +16,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xc9b8a6, 0.00045);
   const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 20000);
-  camera.position.set(0, 0.05, 0);
-  const underCam = new THREE.PerspectiveCamera(52, camera.aspect, 0.05, 600);
+  camera.position.set(0, 0.35, 0);
+  const SPLIT = 0.28;
+  const clipU = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
   const WAVES = [
     [0.28, -0.96, 64, 0.34, 0.0], [-0.70, -0.71, 37, 0.17, 1.7], [0.97, -0.24, 23, 0.08, 4.1], [0.18, 0.98, 96, 0.22, 2.6],
@@ -143,7 +144,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
         }
         if (cloudAmt > 0.0 && d.y > 0.0) {
           vec2 p = d.xz / (d.y + 0.1) * 1.1 + vec2(time * 0.006, time * 0.002) * drift;
-          float n = fbm(p * 1.4);
+          float n = mix(fbm(p * 1.4), fbm(p * 1.4 + vec2(3.1, 1.7)), 0.5 + 0.5 * sin(time * 0.012 * drift));
           float c = smoothstep(0.52, 0.8, n) * smoothstep(0.0, 0.14, d.y) * cloudAmt;
           if (c > a) rgb = mix(cloudShade, cloudCol, smoothstep(0.55, 0.9, n));
           a = max(a, c);
@@ -183,7 +184,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   });
   const m = water.material;
   m.vertexShader = m.vertexShader
-    .replace("void main() {", SWELL_GLSL + "\nvoid main() {\n  vec2 sg, sd; vec4 wp0 = modelMatrix * vec4(position, 1.0);\n  vec3 pos = position; pos.z += swellH(wp0.xz, time, sg, sd);\n  pos.x += sd.x; pos.y -= sd.y;")
+    .replace("void main() {", SWELL_GLSL + "\nvoid main() {\n  vec2 sg, sd; vec4 wp0 = modelMatrix * vec4(position, 1.0);\n  vec3 pos = position; pos.z += swellH(wp0.xz, time, sg, sd);")
     .replace("mirrorCoord = modelMatrix * vec4( position, 1.0 );", "mirrorCoord = modelMatrix * vec4( pos, 1.0 );")
     .replace("vec4 mvPosition =  modelViewMatrix * vec4( position, 1.0 );", "vec4 mvPosition = modelViewMatrix * vec4( pos, 1.0 );");
   m.fragmentShader = m.fragmentShader
@@ -232,43 +233,17 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     if (b) { b.visible = vb; sc.visible = vs; }
   };
 
-  // ---------- Underwater (rendered from underCam into underRT, composited below the waterline) ----------
+  // ---------- Underwater (same camera, clipped below the surface, rendered into underRT) ----------
   const fogA = scene.fog, fogU = new THREE.FogExp2(0x1f8fa0, 0.06);
   const underBgMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { cTop: CU(), cDeep: CU() },
     vertexShader: DIR_VS,
-    fragmentShader: "uniform vec3 cTop, cDeep; varying vec3 vDir; void main(){ float h = normalize(vDir).y; gl_FragColor = vec4(mix(cDeep, cTop, smoothstep(-0.45, 0.12, h)), 1.0); }" });
+    fragmentShader: "uniform vec3 cTop, cDeep; varying vec3 vDir; void main(){ float h = normalize(vDir).y; gl_FragColor = vec4(mix(cDeep, cTop, smoothstep(-0.5, -0.18, h)), 1.0); }" });
   const underBg = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), underBgMat);
+  const deepPlane = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshBasicMaterial({ color: 0x0f6a8a, fog: false }));
+  deepPlane.rotation.x = -Math.PI / 2; deepPlane.position.y = -4;
+  scene.add(deepPlane);
   underBg.renderOrder = -3;
-  const wu0 = water.material.uniforms;
-  const usGeo = new THREE.PlaneGeometry(2, 2, light ? 90 : 160, light ? 90 : 160);
-  {
-    const pa = usGeo.attributes.position, R = 180;
-    const f = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2.0) * R;
-    for (let i = 0; i < pa.count; i++) { pa.setX(i, f(pa.getX(i))); pa.setY(i, f(pa.getY(i))); }
-    usGeo.rotateX(Math.PI / 2); usGeo.computeBoundingSphere();
-  }
-  const underSurfMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: false,
-    uniforms: { time: wu0.time, rippleTime: wu0.rippleTime, waveScale: wu0.waveScale, chop: wu0.chop, nrm: { value: wu0.normalSampler.value },
-      cSurf: CU(), cWin: CU(), cFog: { value: fogU.color }, fogD: { value: 0.06 }, caus: { value: 1 } },
-    vertexShader: SWELL_GLSL + `
-      uniform float time; varying vec3 vW;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec2 g, d; w.y += swellH(w.xz, time, g, d); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `
-      uniform float rippleTime, fogD, caus; uniform vec3 cSurf, cWin, cFog; uniform sampler2D nrm; varying vec3 vW;
-      void main(){
-        vec3 V = vW - cameraPosition; float dist = length(V); V /= dist;
-        vec3 n1 = texture2D(nrm, vW.xz * 0.35 + vec2(rippleTime * 0.02, rippleTime * 0.013)).rgb * 2.0 - 1.0;
-        vec3 n2 = texture2D(nrm, vW.xz * 0.12 - vec2(rippleTime * 0.011, rippleTime * 0.017)).rgb * 2.0 - 1.0;
-        float rip = (n1.x + n2.y) * 0.5;
-        float win = smoothstep(0.55, 0.8, V.y + rip * 0.08);
-        vec3 col = mix(mix(cFog * 1.15, cSurf, 0.55 + 0.45 * rip), cWin * 1.5, win);
-        col += cSurf * pow(max(0.0, 1.0 - abs(rip) * 3.0), 6.0) * caus * 0.5 * exp(-dist * 0.08);
-        float f = 1.0 - exp(-pow(dist * fogD, 2.0));
-        gl_FragColor = vec4(mix(col, cFog, f), 1.0);
-      }`,
-  });
-  const underSurf = new THREE.Mesh(usGeo, underSurfMat);
-  underSurf.frustumCulled = false;
+
   const softTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return track(new THREE.CanvasTexture(c)); };
   const shaftTex = softTex(64, 256, (g, w, h) => {
     for (let x = 0; x < w; x++) {
@@ -286,50 +261,85 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     const g = new THREE.Group(), geo = new THREE.PlaneGeometry(0.9 + srn() * 1.4, 16);
     geo.translate(0, -8, 0);
     const m = new THREE.Mesh(geo, shaftMat);
-    g.position.set((srn() - 0.5) * 16, 0, -4 - srn() * 18);
+    g.position.set((srn() - 0.5) * 8, 0, -1.5 - srn() * 7);
     g.userData = { tilt: 0.12 + srn() * 0.14, ph: srn() * 6 };
     g.add(m); shafts.add(g);
   }
   const makePoints = (n, size, color, additive) => {
     const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { pos[i * 3] = (srn() - 0.5) * 14; pos[i * 3 + 1] = -0.15 - srn() * 3; pos[i * 3 + 2] = -1 - srn() * 15; }
+    for (let i = 0; i < n; i++) { pos[i * 3] = (srn() - 0.5) * 6; pos[i * 3 + 1] = -0.08 - srn() * 1.1; pos[i * 3 + 2] = -0.6 - srn() * 5; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     return new THREE.Points(geo, new THREE.PointsMaterial({ map: dotTex, size, color, transparent: true, depthWrite: false, opacity: 0.5,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
   };
-  const motes = makePoints(260, 0.03, 0xdcefff, false), bio = makePoints(150, 0.05, 0x5fb8ff, true);
-  const underOnly = [underBg, underSurf, shafts, motes, bio];
+  const motes = makePoints(260, 0.03, 0xdcefff, false), bio = makePoints(150, 0.05, 0x5fb8ff, true), bubbles = makePoints(40, 0.018, 0xffffff, false);
+  bubbles.material.opacity = 0.6;
+  const underOnly = [underBg, shafts, motes, bio, bubbles];
+  let wash = null, nextWash = 6;
   underOnly.forEach((o) => { o.visible = false; scene.add(o); });
   let shaftAmt = 0, bioAmt = 0;
 
-  const underRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const rtOpts = { type: THREE.HalfFloatType };
+  const underRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  let fbTex = null; const fbOrigin = new THREE.Vector2(), dbSize = new THREE.Vector2();
+  const drops = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)), dropV = new Array(6).fill(0);
   const compMat = new THREE.ShaderMaterial({
-    uniforms: { tUnder: { value: underRT.texture }, texel: { value: new THREE.Vector2() }, yb: { value: 0.5 }, slope: { value: 0 }, amp: { value: 0.0022 }, time: { value: 0 } },
+    uniforms: { exposure: { value: 0.5 }, tAbove: { value: null }, tUnder: { value: underRT.texture }, lineH: { value: new Array(10).fill(0) }, drops: { value: drops },
+      split: { value: SPLIT }, px: { value: 1 / window.innerHeight }, aspect: { value: camera.aspect }, time: { value: 0 }, wash: { value: 0 },
+      cWin: CU(), caus: { value: 1 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tUnder; uniform vec2 texel; uniform float yb, slope, amp, time; varying vec2 vUv;
+      uniform sampler2D tAbove, tUnder; uniform float lineH[10]; uniform vec4 drops[6];
+      uniform float split, px, aspect, time, caus, wash, exposure; uniform vec3 cWin; varying vec2 vUv;
+      vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+      vec3 aces(vec3 c){
+        const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+        const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+        return clamp(O * rrt(I * (c * exposure / 0.6)), 0.0, 1.0);
+      }
+      vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(0.41666)) - 0.055, step(0.0031308, c)); }
+      float lineAt(float x){
+        float f = clamp(x, 0.0, 1.0) * 9.0, fi = floor(f), h0 = 0.0, h1 = 0.0;
+        for (int i = 0; i < 10; i++) { if (float(i) == fi) h0 = lineH[i]; if (float(i) == min(fi + 1.0, 9.0)) h1 = lineH[i]; }
+        return mix(h0, h1, smoothstep(0.0, 1.0, f - fi));
+      }
       void main(){
-        float b = yb + slope * (vUv.x - 0.5) + amp * sin(vUv.x * 17.0 + time * 0.9) + amp * 0.6 * sin(vUv.x * 41.0 - time * 1.7);
-        float a = 1.0 - smoothstep(b - 0.0012, b + 0.0012, vUv.y);
-        vec3 c = (texture2D(tUnder, vUv + texel * vec2(0.6, 0.6)).rgb + texture2D(tUnder, vUv - texel * vec2(0.6, 0.6)).rgb
-                + texture2D(tUnder, vUv + texel * vec2(0.6, -0.6)).rgb + texture2D(tUnder, vUv - texel * vec2(0.6, -0.6)).rgb) * 0.25;
-        c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 0.85);
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <encodings_fragment>
-        float g = exp(-pow((vUv.y - b) / 0.0035, 2.0)) * 0.3;
-        gl_FragColor = vec4(gl_FragColor.rgb * a + vec3(0.973, 0.961, 0.937) * g, a);
+        vec2 uv = vUv;
+        float b = split + lineAt(uv.x) + wash + px * (2.5 * sin(uv.x * 31.0 - time * 2.3) + 1.5 * sin(uv.x * 57.0 + time * 3.1) + sin(uv.x * 13.0 + time * 1.4));
+        float dy = (uv.y - b) / px;
+        float near = 1.0 - smoothstep(0.0, 15.0, abs(dy));
+        vec2 wob = vec2(sin(uv.y * 140.0 + time * 3.0) + sin(uv.x * 90.0 - time * 2.2), cos(uv.x * 120.0 + time * 2.6)) * px * 2.0 * near;
+        vec2 dOff = vec2(0.0); float rim = 0.0;
+        for (int i = 0; i < 6; i++) {
+          vec4 d = drops[i];
+          if (d.w <= 0.0) continue;
+          vec2 q = (uv - d.xy) * vec2(aspect, 1.0); float l = length(q);
+          if (l < d.z) { vec2 n = q / d.z; float k = sqrt(max(0.0, 1.0 - dot(n, n)));
+            dOff -= n * (1.0 - k) * d.z * 0.7 * d.w / vec2(aspect, 1.0); rim += smoothstep(0.65, 1.0, l / d.z) * 0.18 * d.w; }
+        }
+        vec3 above = texture2D(tAbove, uv + wob + dOff).rgb * (1.0 + rim);
+        vec2 uw = uv + wob + vec2(sin(uv.y * 9.0 + time * 0.6), cos(uv.x * 7.0 - time * 0.5)) * px * 1.5;
+        vec3 under = texture2D(tUnder, uw).rgb;
+        float below = max(-dy, 0.0);
+        vec2 cp = vec2(uv.x * aspect, uv.y) * 16.0;
+        float ca = pow(abs(sin(cp.x + sin(cp.y * 1.3 + time * 0.9) * 1.6 + time * 0.6) * sin(cp.y * 1.1 + sin(cp.x * 0.9 - time * 0.7) * 1.6 - time * 0.5)), 6.0);
+        under += cWin * (ca * caus * 0.07 * (1.0 - smoothstep(0.0, 140.0, below)) + (1.0 - smoothstep(0.0, 3.5, below)) * 0.18);
+        under *= 1.0 - 0.18 * smoothstep(3.0, 5.0, below) * (1.0 - smoothstep(6.0, 12.0, below));
+        gl_FragColor = vec4(mix(srgb(aces(under)), above, smoothstep(-1.5, 1.5, dy)), 1.0);
+        gl_FragColor.rgb += vec3(0.973, 0.961, 0.937) * exp(-pow(dy / 1.3, 2.0)) * 0.35;
       }`,
-    depthTest: false, depthWrite: false, transparent: true,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    depthTest: false, depthWrite: false, toneMapped: false,
   });
   const compScene = new THREE.Scene(), compCam = new THREE.Camera();
   const compQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat);
   compQuad.frustumCulled = false; compScene.add(compQuad);
   const sizeRT = () => {
-    const s = (light ? 0.5 : 1) * renderer.getPixelRatio();
-    underRT.setSize(Math.max(1, Math.floor(window.innerWidth * s)), Math.max(1, Math.floor(window.innerHeight * s)));
-    compMat.uniforms.texel.value.set(1 / underRT.width, 1 / underRT.height);
+    const pr = renderer.getPixelRatio(), W = window.innerWidth, H = window.innerHeight, s = light ? 0.35 : 0.5;
+    renderer.getDrawingBufferSize(dbSize);
+    fbTex?.dispose(); fbTex = new THREE.FramebufferTexture(dbSize.x, dbSize.y, THREE.RGBAFormat);
+    compMat.uniforms.tAbove.value = fbTex;
+    underRT.setSize(Math.max(1, Math.floor(W * pr * s)), Math.max(1, Math.floor(H * pr * s)));
+    compMat.uniforms.px.value = 1 / H; compMat.uniforms.aspect.value = W / H;
   };
   sizeRT();
 
@@ -348,32 +358,32 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   let half = halfView();
 
   // ---------- Time of day: interpolated states ----------
-  const C = (h) => new THREE.Color(h);
+  const C = (h) => new THREE.Color(h), D = (h) => new THREE.Color(h).convertSRGBToLinear().multiplyScalar(1.5);
   const STATES = {
     day: { elev: 14, az: window.innerWidth / window.innerHeight > 1.2 ? 166 : 172, dome: 1, exposure: 0.5, fog: C(0xcde6ec), fogDensity: 0.00005, water: C(0x0b3d6e).multiplyScalar(2.05),
-      sunColor: C(0xffffff), distortion: 2.2, rf0: 0.04, sss: 0.45, raw: true, sparkle: 1.0, grey: 0.0,
-      reflTint: new THREE.Vector3(0.4, 0.66, 0.92), clarity: 1,
+      sunColor: C(0xffffff), distortion: 2.2, rf0: 0.04, sss: 0.45, raw: true, sparkle: 1.4, grey: 0.0,
+      reflTint: new THREE.Vector3(0.4, 0.66, 0.92), clarity: 0.94,
       lightC: C(0xfffbf2), lightI: 3.6, hemiC: C(0xcfe2f5), hemiG: C(0x1d4a66), hemiI: 1.7,
       scale: 0.8, chop: 2.3, foam: 0.03, ripple: 0.9,
       skyTop: C(0x1770ab), skyMid: C(0x459ec9), skyHor: C(0xcce8eb), discR: 0.03, discI: 2.0, glowI: 0.22,
       cloudAmt: 0.85, cloudCol: C(0xffffff), cloudShade: C(0xc4d4e3), starAmt: 0, islandAmt: 0.5, islandCol: C(0x8fb2bf),
-      uTop: C(0x3ccbd0), uDeep: C(0x06345e), uFogD: 0.06, uSurf: C(0xe6f6f7), uWin: C(0xc2f3f5), uShaft: 0.5, uBio: 0, uPart: 0.45, caus: 1 },
+      uTop: D(0x19b3c7), uDeep: D(0x0a3a6e), uFogC: D(0x0f6a8a), uFogD: 0.12, uSurf: C(0xe6f6f7), uWin: C(0xc2f3f5), uShaft: 0.5, uBio: 0, uPart: 0.45, caus: 1 },
     dusk: { elev: 0.4, az: 188, dome: 0, exposure: 0.62, fog: C(0x5e4f5e), fogDensity: 0.0005, water: C(0x0a1a26),
       sunColor: C(0xffb7a0), distortion: 2.2, rf0: 0.3, sss: 0, raw: false, sparkle: 0, grey: 1,
-      reflTint: new THREE.Vector3(1, 1, 1), clarity: 1,
+      reflTint: new THREE.Vector3(1, 1, 1), clarity: 0.95,
       lightC: C(0xffb8a0), lightI: 1.6, hemiC: C(0xb9a4c2), hemiG: C(0x1c2a36), hemiI: 1.0,
       scale: 0.65, chop: 1.3, foam: 0.0, ripple: 0.6,
       skyTop: C(0x2a2350), skyMid: C(0x6a4a7a), skyHor: C(0xe7a08a), discR: 0.03, discI: 1.5, glowI: 0.3,
       cloudAmt: 0.7, cloudCol: C(0xf3b2a6), cloudShade: C(0x6d4f78), starAmt: 0, islandAmt: 0.65, islandCol: C(0x4a3c55),
-      uTop: C(0x24486e), uDeep: C(0x050a1f), uFogD: 0.07, uSurf: C(0x8a7ca0), uWin: C(0x8a6070), uShaft: 0.25, uBio: 0, uPart: 0.3, caus: 0.5 },
+      uTop: D(0x3a5a86), uDeep: D(0x0b1030), uFogC: D(0x2a3550), uFogD: 0.12, uSurf: C(0x8a7ca0), uWin: C(0x8a6070), uShaft: 0.25, uBio: 0, uPart: 0.3, caus: 0.5 },
     night: { elev: 6, az: 172, dome: 1, exposure: 0.48, fog: C(0x0c1626), fogDensity: 0.0003, water: C(0x030a14),
       sunColor: C(0xc8d6ff), distortion: 2.2, rf0: 0.3, sss: 0, raw: false, sparkle: 0.6, grey: 0.5,
-      reflTint: new THREE.Vector3(0.72, 0.8, 0.96), clarity: 1,
+      reflTint: new THREE.Vector3(0.72, 0.8, 0.96), clarity: 0.96,
       lightC: C(0xbfd0ff), lightI: 0.9, hemiC: C(0x34466a), hemiG: C(0x05080f), hemiI: 0.5,
       scale: 0.6, chop: 1.2, foam: 0.0, ripple: 0.55,
       skyTop: C(0x040a18), skyMid: C(0x0a1730), skyHor: C(0x1c2b48), discR: 0.045, discI: 1.1, glowI: 0.18,
       cloudAmt: 0.35, cloudCol: C(0x5a6888), cloudShade: C(0x1a2338), starAmt: 1, islandAmt: 0.7, islandCol: C(0x0d1524),
-      uTop: C(0x05131f), uDeep: C(0x000204), uFogD: 0.075, uSurf: C(0x2a3a56), uWin: C(0x0f1d31), uShaft: 0.1, uBio: 1, uPart: 0.12, caus: 0.25 },
+      uTop: D(0x0a2236), uDeep: D(0x01040a), uFogC: D(0x050d18), uFogD: 0.13, uSurf: C(0x2a3a56), uWin: C(0x0f1d31), uShaft: 0.1, uBio: 1, uPart: 0.12, caus: 0.25 },
   };
   const NEXT = { day: "dusk", dusk: "night", night: "day" };
   su.turbidity.value = 2.2; su.rayleigh.value = 3.2; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.9;
@@ -414,13 +424,13 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     ou.cloudAmt.value = s.cloudAmt; ou.starAmt.value = s.starAmt; ou.islandAmt.value = s.islandAmt;
     ou.cloudCol.value.copy(s.cloudCol); ou.cloudShade.value.copy(s.cloudShade); ou.islandCol.value.copy(s.islandCol);
     underBgMat.uniforms.cTop.value.copy(s.uTop); underBgMat.uniforms.cDeep.value.copy(s.uDeep);
-    fogU.color.lerpColors(s.uDeep, s.uTop, 0.885); fogU.density = s.uFogD;
-    const us = underSurfMat.uniforms;
-    us.cSurf.value.copy(s.uSurf); us.cWin.value.copy(s.uWin); us.fogD.value = s.uFogD; us.caus.value = s.caus;
+    fogU.color.copy(s.uFogC); fogU.density = s.uFogD; deepPlane.material.color.copy(s.uTop);
+    compMat.uniforms.cWin.value.copy(s.uWin); compMat.uniforms.caus.value = s.caus;
     shaftMat.color.copy(s.uWin); shaftAmt = s.uShaft;
     motes.material.opacity = s.uPart; bioAmt = reduceMotion ? 0 : s.uBio;
     wu.distortionScale.value = s.distortion;
-    renderer.toneMappingExposure = s.exposure;
+    renderer.toneMappingExposure = s.exposure; compMat.uniforms.exposure.value = s.exposure;
+    renderer.setClearColor(s.skyHor);
     scene.fog.color.copy(s.fog); scene.fog.density = s.fogDensity;
     dirLight.color.copy(s.lightC); dirLight.intensity = s.lightI;
     dirLight.position.copy(sun).multiplyScalar(100);
@@ -510,8 +520,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   };
   function setRay(e) {
     pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-    const u = e.clientX / window.innerWidth, v = 1 - e.clientY / window.innerHeight, cu = compMat.uniforms;
-    raycaster.setFromCamera(pointer, v < cu.yb.value + cu.slope.value * (u - 0.5) ? underCam : camera);
+    raycaster.setFromCamera(pointer, camera);
   }
   function hitBottle() {
     const hits = raycaster.intersectObjects(bottles.list, true);
@@ -620,11 +629,11 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     look.x += (lookTarget.x - look.x) * 0.03;
     look.y += (lookTarget.y - look.y) * 0.03;
     const cs = swell(0, 0, t);
-    camera.position.set(0, cs.h + 0.05, 0);
+    camera.position.set(0, cs.h + 0.35, 0);
     camera.rotation.order = "YXZ";
     camera.rotation.y = -look.x * 0.2;
-    camera.rotation.x = -0.04 - look.y * 0.02 + cs.gz * 0.15;
-    camera.rotation.z = cs.gx * 0.12;
+    camera.rotation.x = -0.045 - look.y * 0.015 + cs.gz * 0.12;
+    camera.rotation.z = cs.gx * 0.1;
     camera.updateMatrixWorld();
     if (!placed) { placed = true; bottles.update(half, seq?.b); }
     camera.getWorldDirection(fwd);
@@ -654,11 +663,8 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
         u.g.rotation.z = u.tilt0 + 0.12 * Math.sin(t * 0.25 + u.phase * 2);
       } else {
         const s = swell(x, z, t);
-        const tgt = s.h - u.sink;
-        if (u.y === null) u.y = tgt;
-        const k = 14, c = 3.2, st = Math.min(dt * SPEED, 0.04);
-        u.vy += ((tgt - u.y) * k - u.vy * c) * st;
-        u.y += u.vy * st;
+        u.y = s.h - u.sink;
+        const st = Math.min(dt * SPEED, 0.04);
         b.position.set(x, u.y, z);
         tn.set(-s.gx, 1, -s.gz).normalize();
         u.nrm.lerp(tn, 1 - Math.exp(-st * 2.2)).normalize();
@@ -691,17 +697,25 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     overlayMat.uniforms.time.value = t;
     compMat.uniforms.time.value = t;
 
-    // waterline follows the horizon (projected far point) a little below it
-    hz.copy(fwd).setY(0).normalize().multiplyScalar(5000).add(camera.position).project(camera);
-    const hUv = hz.y * 0.5 + 0.5;
-    compMat.uniforms.yb.value = hUv - 0.03;
-    compMat.uniforms.slope.value = -Math.tan(camera.rotation.z) * camera.aspect;
-    underCam.position.copy(camera.position).y -= 0.35;
-    underCam.quaternion.copy(camera.quaternion);
-    underCam.updateMatrixWorld();
-    shiftM.makeTranslation(0, -0.36 - (2 * hUv - 1), 0);
-    underCam.projectionMatrix.multiplyMatrices(shiftM, camera.projectionMatrix);
-    underCam.projectionMatrixInverse.copy(underCam.projectionMatrix).invert();
+    clipU.constant = cs.h;
+    const lh = compMat.uniforms.lineH.value;
+    for (let i = 0; i < 10; i++) lh[i] = (swell((i / 9 - 0.5) * 1.4, -0.4, t).h - cs.h) * 0.45;
+    if (!reduceMotion) {
+      if (!wash && t > nextWash) wash = { p: 0, amp: 0.05 + Math.random() * 0.03 };
+      if (wash) {
+        wash.p += dt / 1.1;
+        compMat.uniforms.wash.value = wash.amp * Math.sin(Math.PI * Math.min(wash.p, 1));
+        if (wash.p >= 1) {
+          drops.forEach((d, i) => { d.set(0.08 + Math.random() * 0.84, SPLIT + 0.03 + Math.random() * 0.12, 0.006 + Math.random() * 0.01, 1); dropV[i] = 0.008 + Math.random() * 0.02; });
+          wash = null; compMat.uniforms.wash.value = 0; nextWash = t + 9 + Math.random() * 9;
+        }
+      }
+      drops.forEach((d, i) => { if (d.w > 0) { d.y -= dropV[i] * dt; d.w = Math.max(0, d.w - dt / 2.6); } });
+    }
+    bubbles.visible = false;
+    const bp = bubbles.geometry.attributes.position;
+    for (let i = 0; i < bp.count; i++) { let y = bp.getY(i) + dt * (0.12 + (i % 5) * 0.03); if (y > cs.h - 0.03) y = -1.1; bp.setY(i, y); }
+    bp.needsUpdate = true;
 
     const full = !light;
     shafts.children.forEach((g, i) => {
@@ -719,15 +733,18 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     scene.fog = fogA;
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
+    renderer.copyFramebufferToTexture(fbOrigin, fbTex);
     hidden.forEach((b) => (b.visible = true));
     // pass 2: underwater into underRT
     const vis = aboveOnly.map((o) => o.visible);
     aboveOnly.forEach((o) => (o.visible = false));
-    underBg.visible = underSurf.visible = true;
-    shafts.visible = full && shaftAmt > 0.01; motes.visible = full; bio.visible = full && bioAmt > 0.01;
+    underBg.visible = true;
+    shafts.visible = full && shaftAmt > 0.01; motes.visible = full; bio.visible = full && bioAmt > 0.01; bubbles.visible = full;
     scene.fog = fogU;
     renderer.setRenderTarget(underRT);
-    renderer.render(scene, underCam);
+    renderer.clippingPlanes = [clipU];
+    renderer.render(scene, camera);
+    renderer.clippingPlanes = [];
     underOnly.forEach((o) => (o.visible = false));
     aboveOnly.forEach((o, i) => (o.visible = vis[i]));
     scene.fog = fogA;
@@ -744,8 +761,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
     }
     raf = requestAnimationFrame(frame);
   }
-  const aboveOnly = [sky, daySky, overlay, water, sunGlow];
-  const hz = new THREE.Vector3(), shiftM = new THREE.Matrix4();
+  const aboveOnly = [sky, daySky, overlay, water, sunGlow, deepPlane];
   let fpsT = 0, fpsN = 0, fpsW = 0, fpsDone = light;
   function setLight() {
     if (light) return;
@@ -788,7 +804,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
       }));
       disposables.forEach(drop);
       water.material.uniforms.mirrorSampler?.value?.dispose?.();
-      envRT?.dispose(); pmrem.dispose(); underRT.dispose();
+      envRT?.dispose(); pmrem.dispose(); underRT.dispose(); fbTex?.dispose();
       [compScene].forEach((s) => s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }));
       renderer.dispose();
       renderer.forceContextLoss?.();
@@ -870,7 +886,7 @@ function createBottles({ THREE, scene, renderer, track, isLight }) {
   const cellAt = (ix, iz) => {
     const x = (ix + 0.5) * CELL + (hash(ix, iz, 1) - 0.5) * CELL * 0.8;
     const z = -iz * CELL + 0.05 - (hash(ix, iz, 2) - 0.5) * CELL * 0.8;
-    if (Math.abs(x) > XMAX || Math.hypot(x, z) < 1.5) return null;
+    if (Math.abs(x) > XMAX || Math.hypot(x, z) < 1.2) return null;
     return { ix, iz, x, z };
   };
 
@@ -905,8 +921,8 @@ function createBottles({ THREE, scene, renderer, track, isLight }) {
     obj.scale.setScalar(scale);
     Object.assign(u, {
       id: Math.floor(r(9) * 1e6), x: c.x, z: c.z, yaw: r(7) * Math.PI * 2, drift: 0.12 + r(8) * 0.2, driftDir: r(10) * Math.PI * 2,
-      range: 0.5, sink: 0.012 * scale, phase: r(11) * 10, y: null, vy: 0, hov: 0, fade: instant ? 1 : 0,
-      deep: r(12) < 0.4, depth: 0.2 + r(13) * 1.3,
+      range: 0.5, sink: 0.01 * scale, phase: r(11) * 10, y: null, vy: 0, hov: 0, fade: instant ? 1 : 0,
+      deep: r(12) < 0.3 && Math.hypot(c.x, c.z) < 4.5, depth: 0.12 + r(13) * 0.8,
     });
     u.nrm.set(0, 1, 0);
     obj.visible = true;

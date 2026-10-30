@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { motion, useDragControls, useMotionValue, useTransform, animate } from "framer-motion";
+import { Bookmark, BookmarkCheck, X } from "lucide-react";
+import { toast } from "sonner";
+import { useStore } from "@/lib/store";
+import { http, errMsg } from "@/lib/api";
+import { sound } from "@/lib/sound";
+import { loadThree147 } from "./loadThree147";
+import { createHomeOcean } from "./homeOceanScene";
+import FallbackOcean from "@/components/FallbackOcean";
+import { ContentNote, NeedSupportLink } from "@/components/SupportPanel";
+import { ReplyDialog } from "@/components/Dialogs";
+
+const grainUrl = () => {
+  const c = document.createElement("canvas"); c.width = c.height = 160;
+  const g = c.getContext("2d"), img = g.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  return c.toDataURL();
+};
+
+const isSheet = () => window.matchMedia("(max-width: 640px)").matches;
+const splitLines = (text = "") => text.split(/\n+/).map((p) => p.split(/(?<=[.!?])\s+/));
+
+function LetterText({ letter, shown }) {
+  let n = 0;
+  const line = () => ({ initial: false, animate: { opacity: shown ? 1 : 0, y: shown ? 0 : 6 }, transition: { duration: 0.45, delay: shown ? 0.12 * n++ : 0 } });
+  return (
+    <>
+      {letter.title && <motion.h2 {...line()} className="font-head text-[1.7rem] sm:text-3xl leading-tight mb-4" data-testid="home-letter-title">{letter.title}</motion.h2>}
+      <div id="hoLetterText" data-testid="home-letter-text" className="ho-text">
+        {splitLines(letter.content).map((sentences, i) => (
+          <p key={i}>{sentences.map((s, j) => <motion.span key={j} {...line()}>{s}{" "}</motion.span>)}</p>
+        ))}
+      </div>
+      <motion.p {...line()} className="ho-from" data-testid="home-letter-from">— {letter.author}</motion.p>
+    </>
+  );
+}
+
+function CardActions({ letter, onReply, onSave, onClose }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3" data-testid="home-letter-actions">
+      {!letter.is_mine && <button type="button" onClick={onReply} className="ho-btn ho-btn-fill" data-testid="home-letter-reply">Reply</button>}
+      {!letter.is_mine && (
+        <button type="button" onClick={onSave} className="ho-btn ho-btn-line" aria-pressed={!!letter.saved} data-testid="home-letter-save">
+          {letter.saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}{letter.saved ? "Saved" : "Save"}
+        </button>
+      )}
+      <button type="button" onClick={onClose} className="ho-btn ho-btn-text" data-testid="home-letter-close">Let it drift back</button>
+    </div>
+  );
+}
+
+function Curl({ side, x, opacity }) {
+  return <motion.span aria-hidden className={`ho-curl ho-curl-${side}`} style={{ x, opacity }} />;
+}
+
+function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
+  const art = useRef(), closeBtn = useRef();
+  const [shownId, setShownId] = useState(null);
+  const [reply, setReply] = useState(false);
+  const sheet = useMemo(isSheet, [letter?.id]);
+  const drag = useDragControls();
+  const veiled = letter?.heavy && !letter?.is_mine && shownId !== letter?.id;
+  useEffect(() => { if (open) closeBtn.current?.focus(); }, [open]);
+
+  const inset = (v) => { const w = art.current?.offsetWidth || 500, h = art.current?.offsetHeight || 600; const s = Math.min(w, h * 0.412); return ((w - s) / 2) * (1 - v); };
+  const clipPath = useTransform(u, (v) => (reduce || sheet || v >= 1 ? "none" : `inset(0 ${inset(v)}px round 4px)`));
+  const opacity = useTransform(u, (v) => (reduce ? v : Math.min(1, v / 0.14)));
+  const y = useTransform(u, (v) => (sheet && !reduce ? `${(1 - v) * 100}%` : "0%"));
+  const lx = useTransform(u, (v) => inset(v)), rx = useTransform(u, (v) => -inset(v));
+  const curlOp = useTransform(u, (v) => (reduce || sheet ? 0 : 1 - Math.max(0, (v - 0.8) / 0.2)));
+
+  const save = async () => {
+    try {
+      const { data } = letter.saved ? await http.delete(`/letters/${letter.id}/save`) : await http.post(`/letters/${letter.id}/save`);
+      if (data.saved) { sound.play("paper-tuck"); toast.success("Saved to My Bottles"); }
+      onLetter({ ...letter, saved: data.saved });
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+
+  return (
+    <div className={`ho-letter ${open ? "open" : ""}`} data-testid="home-letter-card" data-open={open}>
+      <motion.div className="ho-slide" style={{ y }}>
+      <motion.article ref={art} role="dialog" aria-modal="true" aria-labelledby="hoLetterText" style={{ clipPath, opacity }}
+        drag={sheet && open ? "y" : false} dragListener={false} dragControls={drag} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
+        {sheet && <span className="ho-handle" onPointerDown={(e) => drag.start(e)} aria-label="Drag down to close" data-testid="home-letter-handle"><i /></span>}
+        <button ref={closeBtn} type="button" onClick={onClose} aria-label="Close letter" className="ho-x" data-testid="home-letter-x"><X className="w-5 h-5" /></button>
+        {letter && (veiled ? (
+          <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4 }}>
+            <ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onClose} />
+          </motion.div>
+        ) : (
+          <>
+            <LetterText letter={letter} shown={open} />
+            <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4, delay: open ? 0.5 : 0 }} className="mt-8 space-y-2">
+              <CardActions letter={letter} onReply={() => setReply(true)} onSave={save} onClose={onClose} />
+              {letter.heavy && <NeedSupportLink className="ho-support" />}
+            </motion.div>
+          </>
+        ))}
+        <Curl side="l" x={lx} opacity={curlOp} /><Curl side="r" x={rx} opacity={curlOp} />
+      </motion.article>
+      </motion.div>
+      {letter && <ReplyDialog open={reply} onOpenChange={setReply} letter={letter} />}
+    </div>
+  );
+}
+
+export default function HomeOcean({ mode = "home", category = null, onEmptyCategory }) {
+  const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
+  const period = useStore((s) => s.period);
+  const [failed, setFailed] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const [open, setOpen] = useState(false);
+  const pending = useRef(null), unrolled = useRef(false);
+  const lettersRef = useRef([]);
+  const modeRef = useRef(mode); modeRef.current = mode;
+  const grain = useMemo(grainUrl, []);
+  const u = useMotionValue(0);
+  const backdrop = useTransform(u, (v) => Math.min(1, v * 1.4));
+  const reduce = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+
+  const close = () => {
+    const o = oceanRef.current; if (!o || u.get() < 1) return;
+    setOpen(false); sound.play("paper-unroll");
+    if (reduce) animate(u, 0, { duration: 0.4, onComplete: () => o.release() });
+    else o.release();
+  };
+  const closeRef = useRef(close); closeRef.current = close;
+  const emptyRef = useRef(onEmptyCategory); emptyRef.current = onEmptyCategory;
+
+  useEffect(() => {
+    if (mode === "ambient") return;
+    let live = true;
+    http.get("/letters/ocean", { params: { limit: 120, category: (mode === "explore" && category) || undefined } }).then(({ data }) => {
+      if (!live) return;
+      if (category && !data.length) { emptyRef.current?.(category); return; }
+      lettersRef.current = data;
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [mode, category]);
+  useEffect(() => () => { delete document.body.dataset.reading; }, []);
+  useEffect(() => {
+    const art = document.querySelector(".ho-letter article");
+    if (picked && art) oceanRef.current?.setCardHeight(art.offsetHeight);
+  }, [picked]);
+
+  useEffect(() => {
+    oceanRef.current?.setMode(mode);
+    if (mode === "ambient") closeRef.current();
+  }, [mode]);
+
+  useEffect(() => {
+    let alive = true;
+    loadThree147().then((THREE) => {
+      if (!alive) return;
+      const o = createHomeOcean({
+        THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
+        canPick: () => !!pending.current || lettersRef.current.length > 0,
+        onPick: (id) => {
+          const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
+          pending.current = null;
+          document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true);
+          setPicked(ref?.content ? ref : null);
+          if (ref && !ref.content) http.get(`/letters/${ref.id}`).then(({ data }) => setPicked(data)).catch(() => {});
+        },
+        onProgress: (v) => {
+          if (v >= 1 && !unrolled.current) { unrolled.current = true; sound.play("paper-unroll"); }
+          if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
+          u.set(v); if (v >= 1) setOpen(true);
+        },
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); },
+        onSound: (n) => sound.play(n, n === "bottle-splash" ? 0.4 : 0.5),
+        onScene: (k) => useStore.setState({ homeScene: k }),
+      });
+      oceanRef.current = o;
+      o.switchTo(useStore.getState().period || "day");
+      if (pending.current) setTimeout(() => oceanRef.current?.pickNear(), 1200);
+    }).catch(() => alive && setFailed(true));
+    const onKey = (e) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"][data-state="open"]')) closeRef.current(); };
+    const onMood = (e) => {
+      const o = oceanRef.current; if (!e.detail || o?.busy()) return;
+      pending.current = e.detail;
+      o?.pickNear();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("lts-mood-letter", onMood);
+    return () => {
+      alive = false;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("lts-mood-letter", onMood);
+      oceanRef.current?.dispose(); oceanRef.current = null;
+    };
+  }, [reduce, u]);
+
+  useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
+
+  if (failed) return <FallbackOcean />;
+  return (
+    <div className="ho-root" data-testid="home-ocean" data-mode={mode}>
+      <canvas ref={canvasRef} className="ho-sea" data-testid="home-ocean-canvas" aria-label="An open sea with glass bottles drifting on the swell. Tap the sun to change the time of day." />
+      <div className="ho-shade" aria-hidden />
+      <div className="ho-grain" style={{ backgroundImage: `url(${grain})` }} aria-hidden />
+      <div className="ho-tip" ref={tipRef} data-testid="home-bottle-tooltip">Read this letter</div>
+      {createPortal(
+        <>
+          <motion.div className="ho-backdrop" style={{ opacity: backdrop, pointerEvents: open ? "auto" : "none" }} onClick={() => closeRef.current()} data-testid="home-letter-backdrop" aria-hidden />
+          <LetterCard letter={picked} u={u} open={open} reduce={reduce} onClose={() => closeRef.current()} onLetter={setPicked} />
+        </>,
+        document.body,
+      )}
+    </div>
+  );
+}
