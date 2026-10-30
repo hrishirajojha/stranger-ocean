@@ -36,16 +36,6 @@ function CategoryPill() {
   );
 }
 
-function useEndlessHeight() {
-  const [h, setH] = useState(() => window.innerHeight * 8);
-  useEffect(() => {
-    const on = () => { if (window.scrollY + window.innerHeight * 4 > h) setH((v) => v + window.innerHeight * 6); };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, [h]);
-  return h;
-}
-
 function Released({ onDone }) {
   return (
     <motion.div data-testid="release-success-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -69,7 +59,6 @@ export default function Ocean() {
   const navigate = useNavigate();
   const category = useStore((s) => s.oceanCategory);
   const [released, setReleased] = useState(false);
-  const height = useEndlessHeight();
 
   useEffect(() => {
     if (!params.get("random")) return;
@@ -88,7 +77,7 @@ export default function Ocean() {
   }, []);
 
   return (
-    <main data-testid="ocean-page" className="relative pointer-events-none" style={{ height }}>
+    <main data-testid="ocean-page" className="relative min-h-[100dvh] pointer-events-none">
       <h1 className="sr-only">The Ocean</h1>
       <CategoryPill />
       <MoodPill category={category} className="bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-24" />

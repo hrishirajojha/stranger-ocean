@@ -19,7 +19,7 @@ export const MadeWithEmergent = ({ className = "" }) => (
 const Identity = () => {
   const me = useStore((s) => s.me);
   return me ? (
-    <Link to="/settings" data-testid="identity-badge" className="text-xs text-[#F8F5EF] hover:text-white transition-colors font-medium tracking-wide px-3 py-1.5 rounded-full bg-[#071C31]/45 backdrop-blur-md border border-white/15">{me.stranger_id}</Link>
+    <Link to="/settings" data-testid="identity-badge" className="font-hand text-base text-[#F8F5EF] hover:text-white transition-colors px-3 py-1 rounded-full bg-[#071C31]/45 backdrop-blur-md border border-white/15">{me.stranger_id}</Link>
   ) : null;
 };
 

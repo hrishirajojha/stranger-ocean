@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { http, errMsg } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { LetterReader } from "@/components/LetterReader";
 import { Empty } from "@/components/Page";
 
@@ -13,7 +12,7 @@ export default function LetterPage() {
   const [err, setErr] = useState(null);
   useEffect(() => {
     setLetter(null); setErr(null);
-    http.get(`/letters/${id}`).then(({ data }) => { setLetter(data); sound.play("paper"); }).catch((e) => setErr(errMsg(e)));
+    http.get(`/letters/${id}`).then(({ data }) => { setLetter(data); }).catch((e) => setErr(errMsg(e)));
   }, [id]);
 
   return (

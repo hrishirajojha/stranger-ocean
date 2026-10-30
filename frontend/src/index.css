@@ -12,9 +12,10 @@
   --soft: #f8f5ef;
   --parch: #f4ead3;
   --ink: #2c221e;
-  --font-head: "Cormorant Garamond", "Playfair Display", serif;
-  --font-body: "Inter", -apple-system, sans-serif;
-  --font-letter: "Lora", Georgia, serif;
+  --font-head: "Newsreader", Georgia, serif;
+  --font-body: "Figtree", -apple-system, sans-serif;
+  --font-letter: "Newsreader", Georgia, serif;
+  --font-hand: "Nothing You Could Do", cursive;
 }
 
 @layer base {
@@ -48,6 +49,7 @@
 
 .font-head { font-family: var(--font-head); }
 .font-letter { font-family: var(--font-letter); }
+.font-hand { font-family: var(--font-hand); letter-spacing: 0.01em; }
 
 .ocean-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; touch-action: auto; }
 .ocean-canvas.is-interactive { pointer-events: auto; touch-action: none; }
@@ -171,15 +173,15 @@
   background-color: #EDE0C6;
   background-image: radial-gradient(120% 80% at 50% 40%, rgba(255,250,236,0.55), rgba(255,250,236,0) 70%),
     radial-gradient(80% 60% at 10% 100%, rgba(150,110,60,0.14), transparent 70%), radial-gradient(70% 50% at 95% 0%, rgba(150,110,60,0.12), transparent 70%);
-  font-family: "Cormorant Garamond", Georgia, serif; }
+  font-family: var(--font-letter); }
 .ho-letter:not(.open) article { pointer-events: none; }
 .ho-text { font-family: var(--font-letter); font-size: 1.15rem; line-height: 1.8; }
 .ho-text p + p { margin-top: 1em; }
-.ho-from { font-family: Inter, sans-serif; font-size: 0.85rem; color: rgba(43,38,32,0.6); margin-top: 1.6em; }
+.ho-from { font-family: var(--font-hand); font-size: 1.15rem; color: rgba(43,38,32,0.7); margin-top: 1.6em; }
 .ho-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: rgba(43,38,32,0.65); z-index: 2;
   transition: background-color .2s ease, color .2s ease; }
 .ho-x:hover { background: rgba(43,38,32,0.08); color: #2B2620; }
-.ho-btn { min-height: 44px; padding: 0 22px; border-radius: 999px; font: 500 0.92rem Inter, sans-serif; display: inline-flex; align-items: center; gap: 8px;
+.ho-btn { min-height: 44px; padding: 0 22px; border-radius: 999px; font: 500 0.92rem var(--font-body); display: inline-flex; align-items: center; gap: 8px;
   transition: background-color .2s ease, color .2s ease, transform .15s ease, border-color .2s ease; }
 .ho-btn:active { transform: scale(0.97); }
 .ho-btn-fill { background: #2B2620; color: #F3E9D8; }
@@ -189,7 +191,7 @@
 .ho-btn-text { color: rgba(43,38,32,0.8); padding: 0 12px; }
 .ho-btn-text:hover { color: #2B2620; background: rgba(43,38,32,0.06); }
 .ho-btn:focus-visible, .ho-x:focus-visible, .ho-support:focus-visible { outline: 2px solid #2B2620; outline-offset: 3px; }
-.ho-support { color: rgba(43,38,32,0.6); font-family: Inter, sans-serif; }
+.ho-support { color: rgba(43,38,32,0.6); font-family: var(--font-body); }
 .ho-curl { position: absolute; top: 0; bottom: 0; width: 26px; pointer-events: none; z-index: 1; }
 .ho-curl-l { left: 0; border-radius: 13px 0 0 13px / 50% 0 0 50%;
   background: linear-gradient(90deg, #8f7650 0%, #c9b48d 35%, #efe2c6 70%, rgba(237,224,198,0) 100%); box-shadow: inset 3px 0 6px rgba(60,40,20,0.35); }

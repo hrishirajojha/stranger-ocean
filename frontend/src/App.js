@@ -5,11 +5,9 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { useStore } from "@/lib/store";
 import { ensureIdentity, http } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { hourFor, periodOf } from "@/lib/environment";
 import FallbackOcean from "@/components/FallbackOcean";
 import { AppNav, LandingNav } from "@/components/Nav";
-import { AudioControl, SoundGate } from "@/components/Sound";
 import HomeOcean from "@/home/HomeOcean";
 import Landing from "@/pages/Landing";
 import Ocean from "@/pages/Ocean";
@@ -33,7 +31,6 @@ function useEnvironmentClock() {
       const h = hourFor(env, forced);
       const p = periodOf(h);
       setHour(h, p);
-      sound.setPeriod(p);
       document.documentElement.dataset.period = p;
     };
     tick();
@@ -42,18 +39,9 @@ function useEnvironmentClock() {
   }, [env, forced, setHour]);
 }
 
-function useSoundBoot() {
-  const prefs = useStore((s) => s.prefs);
-  useEffect(() => {
-    sound.prefs = { enabled: prefs.soundEnabled, volume: prefs.volume, ambient: prefs.ambient, effects: prefs.effects };
-    if (!prefs.soundEnabled || !prefs.soundDecided) return;
-    const start = () => { sound.setPrefs({ enabled: true }); };
-    window.addEventListener("pointerdown", start, { once: true });
-    window.addEventListener("keydown", start, { once: true });
-    return () => { window.removeEventListener("pointerdown", start); window.removeEventListener("keydown", start); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => { document.documentElement.classList.toggle("reduce-motion", !!prefs.reducedMotion); }, [prefs.reducedMotion]);
+function useReducedMotionClass() {
+  const reduced = useStore((s) => s.prefs.reducedMotion);
+  useEffect(() => { document.documentElement.classList.toggle("reduce-motion", !!reduced); }, [reduced]);
 }
 
 function useIdentityAndCounts() {
@@ -69,7 +57,6 @@ function useIdentityAndCounts() {
         const { data } = await http.get("/notifications/unread-count");
         setCounts(data);
         if (latest.current !== undefined && data.latest_id && data.latest_id !== latest.current && data.unread > 0) {
-          if (me.settings?.notify_sound) sound.play("notify");
           toast("A new message arrived from the sea", { description: "Check your notifications." });
         }
         latest.current = data.latest_id;
@@ -89,7 +76,7 @@ function Shell() {
   const landing = loc.pathname === "/";
   const explore = loc.pathname === "/ocean";
   useEnvironmentClock();
-  useSoundBoot();
+  useReducedMotionClass();
   useIdentityAndCounts();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const onEmptyCategory = (c) => { toast(`No letters about ${c} yet`, { description: "Showing all letters instead." }); useStore.setState({ oceanCategory: null }); };
@@ -127,8 +114,6 @@ function Shell() {
           </div>
         )}
       </div>
-      {!landing && <div className={`pointer-events-auto ${/^\/(write|conversations\/)/.test(loc.pathname) ? "hidden md:block" : ""}`}><AudioControl /></div>}
-      {!landing && <SoundGate />}
       <Toaster theme="dark" position="top-center" />
     </div>
   );

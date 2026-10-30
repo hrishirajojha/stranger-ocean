@@ -15,7 +15,7 @@ export const LetterCard = ({ l, testid, children }) => (
     {l.title && <h3 className="font-head text-2xl leading-tight text-[#2C221E]">{l.title}</h3>}
     <p className="font-letter text-[15px] leading-relaxed text-[#2C221E]/85 line-clamp-5">{l.content}</p>
     <div className="flex items-center justify-between mt-1 gap-2 flex-wrap">
-      <span className="font-head italic text-[#2C221E]/70">— {l.author}</span>
+      <span className="font-hand text-lg text-[#2C221E]/75">— {l.author}</span>
       {children}
     </div>
   </div>

@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Flag, Heart, MoreHorizontal, MessageSquare, X, Ban } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { http, errMsg } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { ReplyDialog, ReportDialog } from "./Dialogs";
 import { ContentNote, NeedSupportLink } from "./SupportPanel";
 
@@ -56,11 +55,10 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
     try {
       if (kind === "save") {
         const { data } = letter.saved ? await http.delete(`/letters/${letter.id}/save`) : await http.post(`/letters/${letter.id}/save`);
-        if (data.saved) { sound.play("save"); toast.success("Saved to My Bottles"); }
+        if (data.saved) { toast.success("Saved to My Bottles"); }
         onChange?.({ ...letter, saved: data.saved });
       } else {
         const { data } = await http.post(`/letters/${letter.id}/touch`);
-        if (data.touched) sound.play("select");
         onChange?.({ ...letter, touched: data.touched });
       }
     } catch (e) { toast.error(errMsg(e)); }
@@ -105,7 +103,7 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
             <div className="flex items-center justify-center gap-3 mb-7">
               <StrangerAvatar name={letter.author} />
               <div className="text-left">
-                <p data-testid="letter-author" className="text-sm font-medium text-[#2C221E]">{letter.author}</p>
+                <p data-testid="letter-author" className="font-hand text-lg text-[#2C221E]">{letter.author}</p>
                 <p className="text-[11px] text-[#2C221E]/55">{ago(letter.created_at)}{letter.category && <> · <span data-testid="letter-category">{letter.category}</span></>}</p>
               </div>
               {letter.is_demo && <span className="text-[9px] uppercase tracking-widest text-[#2C221E]/45 border border-[#2C221E]/20 rounded-full px-2 py-0.5 ml-1" data-testid="letter-demo-badge">Demo</span>}

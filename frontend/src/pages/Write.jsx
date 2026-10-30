@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http, errMsg } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { SupportPanel, careCode } from "@/components/SupportPanel";
 
@@ -35,10 +34,10 @@ export default function Write() {
       localStorage.removeItem(DRAFT);
       if (data.held) { setCare("held"); setBusy(false); return; }
       if (data.status === "private") { toast.success("Kept private in My Bottles. Only you can see it."); navigate("/bottles?tab=letters"); return; }
-      setStage("roll"); sound.play("paper");
+      setStage("roll");
       setTimeout(() => setStage("bottle"), reduced ? 50 : 900);
-      setTimeout(() => { setStage("cork"); sound.play("cork"); }, reduced ? 100 : 1900);
-      setTimeout(() => { setStage("launch"); sound.play("send"); }, reduced ? 150 : 2500);
+      setTimeout(() => { setStage("cork"); }, reduced ? 100 : 1900);
+      setTimeout(() => { setStage("launch"); }, reduced ? 150 : 2500);
       setTimeout(() => navigate("/ocean", { state: { released: true } }), reduced ? 300 : 3400);
     } catch (e) {
       if (careCode(e) === "crisis") setCare("choice"); else toast.error(errMsg(e));

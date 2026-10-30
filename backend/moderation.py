@@ -13,6 +13,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 MODEL = ("anthropic", "claude-sonnet-5-5")
+MOOD_MODEL = ("anthropic", "claude-haiku-5-5")
 BLOCK_LABELS = ["harassment", "threats", "hate", "sexual", "spam", "scam", "personal_info", "unkind"]
 
 MOD_SYSTEM = """You are the safety reviewer for "Letters to a Stranger", an anonymous app where people write heartfelt letters and private replies to strangers.
@@ -48,8 +49,8 @@ FALLBACK_PATTERNS = {
 DANGER_PATTERN = r"\b(pills?|overdose|rope|razor|bridge|tonight|tomorrow|goodbye forever|my plan)\b"
 CRISIS_PATTERN = r"\b(kill myself|end my life|suicid\w*|self[- ]harm|hurt myself|don'?t want to (be alive|live)|want to die)\b"
 
-def _chat(system: str) -> LlmChat:
-    return LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system).with_model(*MODEL)
+def _chat(system: str, model=MODEL) -> LlmChat:
+    return LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system).with_model(*model)
 
 
 def _json(text: str) -> dict:
@@ -57,8 +58,8 @@ def _json(text: str) -> dict:
     return json.loads(m.group(0)) if m else {}
 
 
-async def _ask(system: str, prompt: str) -> dict:
-    reply = await asyncio.wait_for(_chat(system).send_message(UserMessage(text=prompt)), timeout=25)
+async def _ask(system: str, prompt: str, model=MODEL, timeout: float = 25) -> dict:
+    reply = await asyncio.wait_for(_chat(system, model).send_message(UserMessage(text=prompt)), timeout=timeout)
     return _json(reply)
 
 
@@ -92,7 +93,7 @@ async def moderate(text: str, kind: str, strict: bool = False) -> dict:
 async def pick_for_mood(feeling: str, letters: list) -> Optional[int]:
     """Returns index into letters chosen by Claude, or None if nothing fits."""
     lines = [f"{i + 1}. [{d.get('category') or 'Uncategorised'}] {d.get('title') or ''} {d['content'][:400]}".strip() for i, d in enumerate(letters)]
-    res = await _ask(MOOD_SYSTEM, f"How they feel: {feeling[:500]}\n\nLetters:\n" + "\n".join(lines))
+    res = await _ask(MOOD_SYSTEM, f"How they feel: {feeling[:500]}\n\nLetters:\n" + "\n".join(lines), MOOD_MODEL, 8)
     n = int(res.get("pick", -1))
     if n == 0:
         return None

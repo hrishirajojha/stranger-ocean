@@ -6,12 +6,10 @@ import { Switch } from "@/components/ui/switch";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { http, errMsg, getToken, setToken, createIdentity } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import { sound } from "@/lib/sound";
 import { PERIOD_LABEL } from "@/lib/environment";
 import { Page } from "@/components/Page";
-import { SoundControls } from "@/components/Sound";
 
-const TABS = [["profile", "Profile"], ["privacy", "Privacy"], ["sound", "Sound"], ["environment", "Environment"]];
+const TABS = [["profile", "Profile"], ["privacy", "Privacy"], ["environment", "Environment"]];
 const Card = ({ title, children, desc }) => (
   <section className="surface-light rounded-2xl p-5 sm:p-7 mb-5">
     <h2 className="font-head text-2xl mb-1">{title}</h2>
@@ -24,7 +22,7 @@ export default function Settings() {
   const { tab = "profile" } = useParams();
   const navigate = useNavigate();
   return (
-    <Page testid="settings-page" eyebrow="Settings" title="Your quiet corner" subtitle="Tune how the ocean sounds, looks, and who can reach you.">
+    <Page testid="settings-page" eyebrow="Settings" title="Your quiet corner" subtitle="Tune how the ocean looks and who can reach you.">
       <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 mb-8">
         <div className="glass rounded-full p-1 flex w-max">
           {TABS.map(([v, l]) => (
@@ -35,8 +33,6 @@ export default function Settings() {
       </div>
       {tab === "profile" && <Profile />}
       {tab === "privacy" && <Privacy />}
-      {tab === "sound" && <Card title="Sound" desc="All sound is generated live in your browser. The app works fully in silence."><SoundControls prefix="settings" />
-        <button data-testid="settings-test-sound" onClick={() => sound.play("select")} className="btn-ghost px-5 py-2.5 text-sm mt-4">Play a test chime</button></Card>}
       {tab === "environment" && <Environment />}
     </Page>
   );
@@ -123,7 +119,6 @@ function Privacy() {
     ["allow_messages", "Receive messages in open conversations", "Pause all incoming messages without leaving conversations."],
     ["notify_replies", "Notify me about replies and requests", null],
     ["notify_messages", "Notify me about new messages", null],
-    ["notify_sound", "Play a soft sound for notifications", null],
   ];
   return (
     <>

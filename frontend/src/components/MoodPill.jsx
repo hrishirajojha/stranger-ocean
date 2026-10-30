@@ -27,19 +27,20 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
   const run = async (req) => {
     setState("searching");
     try {
-      const letter = await req();
+      const { letter, match = true } = await req();
       if (!letter) { setState("nomatch"); return; }
       surface(letter); setText("");
-      setTimeout(() => setState("idle"), 1400);
+      if (!match) setState("tide");
+      setTimeout(() => setState("idle"), match ? 1400 : 3200);
     } catch (e) { setMsg(errMsg(e)); setState("error"); }
   };
   const submit = (e) => {
     e.preventDefault();
     if (text.trim().length < 2) return;
     input.current?.blur();
-    run(async () => (await http.post("/letters/mood", { feeling: text.trim() })).data.letter);
+    run(async () => (await http.post("/letters/mood", { feeling: text.trim() })).data);
   };
-  const random = () => run(async () => (await http.get("/letters/random", { params: { category: category || undefined } })).data);
+  const random = () => run(async () => ({ letter: (await http.get("/letters/random", { params: { category: category || undefined } })).data }));
 
   const line = "glass rounded-full px-5 py-2.5 text-sm text-[#F8F5EF]/90";
   return (
@@ -68,6 +69,7 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
             </button>
           </form>
         )}
+        {state === "tide" && <p className={`${line} font-head italic text-base fade-up`} data-testid="mood-tide">Here's one the tide brought instead.</p>}
         {state === "searching" && <p className={`${line} italic font-head text-base animate-pulse`} data-testid="mood-searching">Searching the ocean…</p>}
         {(state === "nomatch" || state === "error") && (
           <div className="glass rounded-2xl px-5 py-3 text-sm text-[#F8F5EF]/90 flex items-center gap-3 fade-up" data-testid="mood-nomatch">

@@ -1,35 +1,39 @@
-# Letters to a Stranger — PRD
+# Letters to a Stranger — PRD (current state)
 
-## Original problem statement
-Immersive, cinematic, anonymous ocean of human stories: a photorealistic interactive 3D ocean with floating glass bottles carrying letters. Users can read, write and release letters, reply privately, chat, save letters, and use safety tools. The ocean follows the visitor's local time of day, and the app has optional ambient and interaction sound. (Full master prompt is in the conversation.)
+## Product
+An anonymous, cinematic web app where people write heartfelt letters, put them in glass bottles on an open sea, and open bottles from strangers. Every visitor gets an anonymous identity ("Stranger #1234"). There's no audio.
 
-## User choices
-- No auth or login: each visitor gets an anonymous device identity ("Stranger #XXXX") backed by a private key token, which can be restored from Settings.
-- AI moderation of letters and messages (Emergent LLM key, Jev classifier, with a regex fallback).
-- Sounds are generated live in the browser (Web Audio).
-- Redesign follows the user's reference image: split above/below-waterline ocean, underwater bottles, cream buttons, torn parchment and light frosted panels.
-- Bottles follow the user's Pinterest reference: clear glass, a long neck, a cork, and a rolled scroll tied with twine. The white hover glow was removed.
+## Experience
+- **Ocean scene** (vanilla Three.js r147 via CDN, `frontend/src/home/`). The same component runs on Home (`/`), The Ocean (`/ocean`) and, dimmed, behind the other pages.
+  - The camera is fixed at eye level (about 1 m) with a gentle swell sway and a small mouse look-around. There's no scrolling movement.
+  - **Day/Dusk via the sun**: tapping the sun blends between Day and Dusk over 2.5 s (sky, water, light, fog, exposure). The PMREM environment is regenerated during the blend. The starting scene comes from Settings (Auto by local time, Day or Dusk), and a tap only lasts for that visit.
+  - **Bottles** are scattered close on an even, seeded jittered grid (1.35 m spacing, up to 12 m away, only in view) and bob with the waves. The glass is non-transmissive, transparent physical glass (clear, green or amber).
+  - **Pick-up animation**: the bottle flies up, uncorks, tilts, and the scroll slides out through the neck (squeezes, then wobbles free). The scroll floats to the centre of the screen and crossfades into the HTML letter card, which unrolls from the centre. Closing plays the same steps in reverse. The lifted bottle is hidden from the water reflection. With reduced motion, the card simply fades in.
+  - **Reading mode**: a 40% dark, 4 px blur backdrop covers the scene. Everything else fades out and the nav dims. The card shows × close, the letter text, a handwritten sign-off, and Reply / Save / Let it drift back. On mobile it's a bottom sheet with a drag handle. Esc or tapping the backdrop closes it.
+- **Home**: a single screen with the hero, Write a Letter / Explore the Ocean buttons, a handwritten "Some feelings are meant to travel." line, and the "How are you feeling?" mood pill.
+- **The Ocean**: the same scene without the hero. It has an "All letters" category pill at the top (picking a category fills the bottles with that category; an empty category falls back to all letters) and the mood pill with "Surprise me". `?random=1` opens a random bottle. After you release a letter, a "Your words are out there now" message appears.
+- **Fonts**: Newsreader (headlines and letter text), Figtree (UI), Nothing You Could Do (sign-offs and the Stranger badge).
+- **Fallback** (no WebGL): a looping calm daytime sea video (`/video/day-sea.mp4`, about 1.6 MB).
+- Favicons and `manifest.webmanifest` (theme and background #0a2a45).
 
-## Architecture
-- Frontend: React (CRA), Tailwind, shadcn, framer-motion, three, @react-three/fiber v9, @react-three/drei, zustand.
-  - Two-camera split render: the above-water scene goes to the screen; the underwater scene renders into a render target and is composited below a wavy waterline by a shader.
-  - Pointer events use the camera that matches the screen region (above or below the waterline).
-  - Day/night is driven by five keyframed environments with smooth interpolation. Append `?hour=N` to force a time.
-- Backend: FastAPI and MongoDB (uuid ids). Key files: `server.py`, `moderation.py`, `seed.py` (24 demo letters, `is_demo: true`) and `jev.py`.
+## AI (Emergent LLM key, emergentintegrations)
+- **Moderation**: Claude Sonnet 5.5 checks letters, replies and messages. It blocks harassment, threats, hate, sexual content, spam, scams and personal info. It also flags heavy, crisis and danger signals. If the AI is unavailable, a regex fallback runs instead.
+- **Crisis handling**:
+  - Crisis letters: the writer sees a warm message with helplines (findahelpline.com; Tele-MANAS 14416 for India) and chooses to send, edit or keep private.
+  - Danger letters (methods, plans or immediate risk) are held private.
+  - Readers of heavy letters see a content note first, plus a "Need support?" link.
+  - Replies to heavy letters get stricter moderation.
+- **Mood picker** (`POST /api/letters/mood`): Claude Haiku 5.5 with an 8 s timeout. If there's no match or Claude fails, it returns a random eligible letter with `match: false`, and the UI says "Here's one the tide brought instead."
 
-## Implemented (2026-06)
-- Landing, Ocean exploration (sidebar categories, Find Me a Letter, bottle hover label and click), letter reading (torn parchment; touched, reply, save, report and block; previous/next; swipe), Write (draft, Select category, release animation, 3D splash release).
-- Conversations (requests with accept/decline, chat with 3s polling, report, block and leave), My Bottles (four tabs), Notifications (with sound), Settings (profile and private key, privacy, sound, environment, quality, reduced motion), Safety (blocked list), About, Moderation queue (`X-Admin-Key`).
-- Rate limiting, moderation hold queue, auto-hide after 3 reports, WebGL fallback, adaptive quality (PerformanceMonitor and tiers).
-
-## 2026-06 Realistic ocean rebuild
-- The custom ocean shader combines eight Gerstner waves with three scales of ripple detail on a camera-centred polar grid. It has a 2% fresnel reflection of an analytic sky, sun glitter, turquoise light through thin crests, rare whitecaps and horizon haze.
-- There are two scenes, Day (5:00 to 17:30) and Dusk, with a switcher on the home page. Settings offers auto, day or dusk.
-- Bottles are life-size (0.3 m), placed 3 to 20 m away in an even, non-overlapping screen layout. There are 200 on desktop, 150 on lower-end desktops and 90 on mobile. Each bottle is two-thirds underwater, follows the waves with a slight smoothing lag, and comes in clear, green or amber glass. Paper shows handwriting and corks are textured.
-- Film grain and a vignette sit over the scene. The WebGL fallback is a looping, muted night-sea video at /video/night-sea.mp4 (Mixkit).
-- The ocean sound uses a real recording at /audio/ocean.mp3, looped with a crossfade. **The file has not been provided yet, so ambience stays silent.**
+## Backend (FastAPI + MongoDB)
+- Anonymous identity: `POST /api/identity` with an `X-Device-Id` header, then `X-Stranger-Token`.
+- Rate limits are stored in MongoDB (`rate_hits`, TTL index on `exp`):
+  - New identities: 3 per hour per device and 100 per 10 minutes per IP. The IP is the last X-Forwarded-For hop.
+  - Writing letters, replies, messages, reports and mood picks have their own limits.
+- CORS_ORIGINS is set to the app's own domain.
+- Letters, saves, replies → conversations, messages, notifications, blocks, reports, moderation queue (`X-Admin-Key`).
 
 ## Backlog
-- P1: Real-time WebSocket delivery instead of polling; code-split the three.js bundle for a faster first load.
-- P1: Polish the sun and moon discs in the morning and night scenes.
-- P2: Recorded audio option, push notifications, multi-device identity sync, N+1 query optimisation.
+- P1: Next/previous letter inside the home letter card.
+- P2: Bottle-release animation on the ocean after writing a letter.
+- P2: Let the "Graphics quality" setting control the scene's resolution.

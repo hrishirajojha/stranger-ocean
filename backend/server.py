@@ -2,10 +2,8 @@ import logging
 import os
 import random
 import secrets
-import time
 import uuid
-from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -44,21 +42,16 @@ def stranger(n):
 
 
 # ---------- rate limiting ----------
-_hits = defaultdict(list)
 LIMITS = {"letter": (5, 600), "reply": (10, 600), "message": (40, 60), "report": (20, 600), "identity_device": (3, 3600), "identity_ip": (100, 600), "mood": (20, 600)}
 
 
-def rate_limit(key: str, action: str):
+async def rate_limit(key: str, action: str):
     limit, window = LIMITS[action]
-    t = time.time()
-    bucket = [x for x in _hits[(key, action)] if t - x < window]
-    if len(bucket) >= limit:
+    now = datetime.now(timezone.utc)
+    q = {"k": key, "a": action, "at": {"$gt": now - timedelta(seconds=window)}}
+    if await db.rate_hits.count_documents(q, limit=limit) >= limit:
         raise HTTPException(429, "You're moving a little fast. Please try again in a few minutes.")
-    bucket.append(t)
-    _hits[(key, action)] = bucket
-    if len(_hits) > 50000:
-        for k in [k for k, v in _hits.items() if not v or t - v[-1] > 3600]:
-            del _hits[k]
+    await db.rate_hits.insert_one({"k": key, "a": action, "at": now, "exp": now + timedelta(seconds=window)})
 
 
 # ---------- identity ----------
@@ -87,14 +80,14 @@ async def new_number():
 
 def client_ip(request: Request):
     fwd = request.headers.get("x-forwarded-for", "")
-    return fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+    return fwd.split(",")[-1].strip() or (request.client.host if request.client else "unknown")
 
 
 @api.post("/identity")
 async def create_identity(request: Request, x_device_id: Optional[str] = Header(None)):
-    rate_limit(client_ip(request), "identity_ip")
+    await rate_limit(client_ip(request), "identity_ip")
     if x_device_id:
-        rate_limit(x_device_id[:64], "identity_device")
+        await rate_limit(x_device_id[:64], "identity_device")
     user = {"id": str(uuid.uuid4()), "token": secrets.token_urlsafe(32), "stranger_number": await new_number(),
             "is_demo": False, "created_at": now_iso(), "settings": dict(DEFAULT_SETTINGS)}
     await db.users.insert_one(dict(user))
@@ -279,7 +272,7 @@ class MoodIn(BaseModel):
 
 @api.post("/letters/mood")
 async def letter_for_mood(body: MoodIn, user=Depends(current_user)):
-    rate_limit(user["id"], "mood")
+    await rate_limit(user["id"], "mood")
     f = await eligible_filter(user["id"], None)
     docs = await db.letters.aggregate([{"$match": f}, {"$sample": {"size": 40}},
                                        {"$project": {"_id": 0}}]).to_list(40)
@@ -289,15 +282,15 @@ async def letter_for_mood(body: MoodIn, user=Depends(current_user)):
         idx = await pick_for_mood(body.feeling, docs)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Claude mood pick failed: %s", exc)
-        raise HTTPException(503, "The ocean is hard to read right now. Please try again in a moment.")
+        idx = None
     if idx is None:
-        return {"match": False, "letter": None}
+        return {"match": False, "letter": await letter_out(random.choice(docs), user["id"])}
     return {"match": True, "letter": await letter_out(docs[idx], user["id"])}
 
 
 @api.post("/letters")
 async def create_letter(body: LetterIn, user=Depends(current_user)):
-    rate_limit(user["id"], "letter")
+    await rate_limit(user["id"], "letter")
     content = body.content.strip()
     if not content:
         raise HTTPException(422, "Your letter can't be empty.")
@@ -389,7 +382,7 @@ class ReportIn(BaseModel):
 
 
 async def file_report(user, target_type, target_id, body: ReportIn):
-    rate_limit(user["id"], "report")
+    await rate_limit(user["id"], "report")
     await db.reports.insert_one({"id": str(uuid.uuid4()), "reporter_id": user["id"], "target_type": target_type,
                                  "target_id": target_id, "reason": body.reason, "details": body.details,
                                  "status": "open", "created_at": now_iso()})
@@ -415,7 +408,7 @@ class ReplyIn(BaseModel):
 
 @api.post("/letters/{letter_id}/reply")
 async def reply_letter(letter_id: str, body: ReplyIn, user=Depends(current_user)):
-    rate_limit(user["id"], "reply")
+    await rate_limit(user["id"], "reply")
     letter = await db.letters.find_one({"id": letter_id, "status": "published"}, {"_id": 0})
     if not letter:
         raise HTTPException(404, "This bottle has drifted away.")
@@ -575,7 +568,7 @@ class MessageIn(BaseModel):
 
 @api.post("/conversations/{cid}/messages")
 async def send_message(cid: str, body: MessageIn, user=Depends(current_user)):
-    rate_limit(user["id"], "message")
+    await rate_limit(user["id"], "message")
     conv = await get_conv(cid, user["id"])
     if conv["status"] != "active":
         raise HTTPException(400, "This conversation isn't open." if conv["status"] != "pending" else "Waiting for the author to accept.")
@@ -716,6 +709,8 @@ async def startup():
     await db.users.create_index("token", unique=True)
     await db.users.create_index("id", unique=True)
     await db.users.create_index("stranger_number")
+    await db.rate_hits.create_index([("k", 1), ("a", 1), ("at", -1)])
+    await db.rate_hits.create_index("exp", expireAfterSeconds=0)
     await db.letters.create_index("id", unique=True)
     await db.letters.create_index([("status", 1), ("category", 1)])
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])

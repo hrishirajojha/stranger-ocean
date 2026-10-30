@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { ArrowLeft, Ban, Flag, LogOut, MoreVertical, Send, Check, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { http, errMsg } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { ReportDialog } from "@/components/Dialogs";
 import { Empty } from "@/components/Page";
@@ -17,7 +16,6 @@ const STATUS = { pending: "Awaiting reply", active: "Open", declined: "Declined"
 async function respond(id, action, onChanged) {
   try {
     await http.post(`/conversations/${id}/${action}`);
-    sound.play(action === "accept" ? "open" : "paper");
     toast.success(action === "accept" ? "Conversation opened. Be gentle with each other." : "Request declined quietly.");
     onChanged?.();
   } catch (e) { toast.error(errMsg(e)); }
@@ -115,7 +113,6 @@ function ChatView({ id, onChanged }) {
         setMsgs((prev) => {
           const ids = new Set(prev.map((x) => x.id));
           const fresh = m.filter((x) => !ids.has(x.id));
-          if (fresh.some((x) => !x.mine) && prev.length) sound.play("notify");
           return [...prev, ...fresh];
         });
         await http.post(`/conversations/${id}/read`);
@@ -124,7 +121,7 @@ function ChatView({ id, onChanged }) {
     } catch (e) { setErr(errMsg(e)); }
   }, [id, setCounts]);
 
-  useEffect(() => { sound.play("open"); refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t); }, [refresh]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs.length]);
 
   const [care, setCare] = useState(null);
@@ -134,7 +131,6 @@ function ChatView({ id, onChanged }) {
     setBusy(true); setCare(null);
     try {
       const { data } = await http.post(`/conversations/${id}/messages`, { content: text, acknowledge_crisis: ack });
-      sound.play("send");
       setText("");
       lastRef.current = data.created_at;
       setMsgs((p) => [...p, data]);

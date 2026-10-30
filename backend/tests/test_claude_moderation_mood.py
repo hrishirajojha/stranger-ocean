@@ -165,8 +165,7 @@ class TestMood:
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["match"] in (True, False)
-        if not d["match"]:
-            assert d["letter"] is None
+        assert d["letter"]["id"] and d["letter"]["content"]
         print("nomatch result:", d["match"])
 
     def test_mood_validation(self):

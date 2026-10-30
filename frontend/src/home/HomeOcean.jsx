@@ -5,7 +5,6 @@ import { Bookmark, BookmarkCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { http, errMsg } from "@/lib/api";
-import { sound } from "@/lib/sound";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
 import FallbackOcean from "@/components/FallbackOcean";
@@ -76,7 +75,7 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
   const save = async () => {
     try {
       const { data } = letter.saved ? await http.delete(`/letters/${letter.id}/save`) : await http.post(`/letters/${letter.id}/save`);
-      if (data.saved) { sound.play("save"); toast.success("Saved to My Bottles"); }
+      if (data.saved) { toast.success("Saved to My Bottles"); }
       onLetter({ ...letter, saved: data.saved });
     } catch (e) { toast.error(errMsg(e)); }
   };
@@ -109,13 +108,6 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
     </div>
   );
 }
-
-const travelFor = (mode, refH) => {
-  const y = window.scrollY;
-  if (mode === "home") { const max = document.documentElement.scrollHeight - window.innerHeight; return max > 0 ? (y / max) * 300 : 0; }
-  return (y / refH) * (300 / 7);
-};
-const lockScroll = (on) => { document.documentElement.style.overflow = on ? "hidden" : ""; };
 
 export default function HomeOcean({ mode = "home", category = null, onEmptyCategory }) {
   const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
@@ -150,11 +142,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
     }).catch(() => {});
     return () => { live = false; };
   }, [mode, category]);
-  useEffect(() => {
-    sound.setAmbientBlocked(mode === "home");
-    return () => sound.setAmbientBlocked(false);
-  }, [mode]);
-  useEffect(() => () => { delete document.body.dataset.reading; lockScroll(false); }, []);
+  useEffect(() => () => { delete document.body.dataset.reading; }, []);
   useEffect(() => {
     const art = document.querySelector(".ho-letter article");
     if (picked && art) oceanRef.current?.setCardHeight(art.offsetHeight);
@@ -162,11 +150,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
 
   useEffect(() => {
     oceanRef.current?.setMode(mode);
-    if (mode === "ambient") { closeRef.current(); return; }
-    const refH = window.screen?.height || window.innerHeight;
-    const onScroll = () => oceanRef.current?.setTravel(travelFor(modeRef.current, refH));
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    if (mode === "ambient") closeRef.current();
   }, [mode]);
 
   useEffect(() => {
@@ -179,7 +163,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         onPick: (id) => {
           const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
           pending.current = null;
-          document.body.dataset.reading = "true"; lockScroll(true);
+          document.body.dataset.reading = "true";
           setPicked(ref?.content ? ref : null);
           if (ref && !ref.content) http.get(`/letters/${ref.id}`).then(({ data }) => setPicked(data)).catch(() => {});
         },
@@ -187,7 +171,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);
         },
-        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; lockScroll(false); },
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; },
         onScene: (k) => useStore.setState({ homeScene: k }),
       });
       oceanRef.current = o;

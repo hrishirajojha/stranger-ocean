@@ -83,8 +83,8 @@ class TestLetters:
         if love_count > 1:
             assert r2.json()["id"] != first
 
-    def test_validation_min_chars(self, A):
-        r = requests.post(f"{API}/letters", headers=H(A["token"]), json={"content": "too short"})
+    def test_validation_empty(self, A):
+        r = requests.post(f"{API}/letters", headers=H(A["token"]), json={"content": "   "})
         assert r.status_code == 422
 
     def test_moderation_blocks_personal_info(self, B):
