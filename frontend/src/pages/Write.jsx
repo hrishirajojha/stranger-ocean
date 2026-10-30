@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
+import { SupportPanel, careCode } from "@/components/SupportPanel";
 
 const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "Hope", "Regrets", "Unspoken Words", "Random Thoughts"];
 const DRAFT = "lts_draft";
@@ -19,25 +20,37 @@ export default function Write() {
   const [d, setD] = useState(loadDraft);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(null);
+  const [care, setCare] = useState(null);
   const reduced = useStore((s) => s.prefs.reducedMotion);
 
   useEffect(() => { localStorage.setItem(DRAFT, JSON.stringify(d)); }, [d]);
   const len = d.content.trim().length;
   const valid = len >= MIN && len <= MAX;
 
-  const release = async () => {
+  const release = async (choice) => {
     if (!valid) { toast.error("Your letter can't be empty."); return; }
-    setBusy(true);
+    setBusy(true); setCare(null);
     try {
-      await http.post("/letters", { title: d.title, content: d.content, category: d.category || null });
+      const { data } = await http.post("/letters", { title: d.title, content: d.content, category: d.category || null, crisis_choice: choice || null });
       localStorage.removeItem(DRAFT);
+      if (data.held) { setCare("held"); setBusy(false); return; }
+      if (data.status === "private") { toast.success("Kept private in My Bottles. Only you can see it."); navigate("/bottles?tab=letters"); return; }
       setStage("roll"); sound.play("paper");
       setTimeout(() => setStage("bottle"), reduced ? 50 : 900);
       setTimeout(() => { setStage("cork"); sound.play("cork"); }, reduced ? 100 : 1900);
       setTimeout(() => { setStage("launch"); sound.play("send"); }, reduced ? 150 : 2500);
       setTimeout(() => navigate("/ocean", { state: { released: true } }), reduced ? 300 : 3400);
-    } catch (e) { toast.error(errMsg(e)); setBusy(false); }
+    } catch (e) {
+      if (careCode(e) === "crisis") setCare("choice"); else toast.error(errMsg(e));
+      setBusy(false);
+    }
   };
+  const toBottles = () => navigate("/bottles?tab=letters");
+  const careActions = care === "held"
+    ? [{ label: "I understand", primary: true, testid: "support-held-ok-button", onClick: toBottles }]
+    : [{ label: "Send it to the ocean", primary: true, testid: "support-send-button", onClick: () => release("send") },
+       { label: "Edit my letter", testid: "support-edit-button", onClick: () => setCare(null) },
+       { label: "Keep it private", testid: "support-private-button", onClick: () => release("private") }];
 
   return (
     <main data-testid="write-page" className="px-4 sm:px-8 pt-20 md:pt-28 pb-32 md:pb-16 max-w-3xl mx-auto">
@@ -82,7 +95,7 @@ export default function Write() {
           <p>Your letter will be shared anonymously. Never include personal information you don't want strangers to see.</p>
         </div>
         <div className="sticky bottom-3 md:static flex justify-end z-10">
-          <button data-testid="write-letter-submit-button" onClick={release} disabled={busy || !valid}
+          <button data-testid="write-letter-submit-button" onClick={() => release()} disabled={busy || !valid}
             className="btn-peach w-full md:w-auto px-8 py-4 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
             {busy ? "Sealing the bottle…" : "Release Into the Ocean"} <ArrowRight className="arrow w-4 h-4" />
           </button>
@@ -90,6 +103,8 @@ export default function Write() {
       </div>
 
       <ReleaseOverlay stage={stage} />
+      <SupportPanel open={!!care} onOpenChange={(o) => { if (!o) { if (care === "held") toBottles(); else setCare(null); } }} actions={careActions}
+        note={care === "held" ? "This letter will stay private, kept only in your My Bottles, so other readers stay safe. It's still here for you whenever you want it." : "Letters about pain are welcome here. What would you like to do?"} />
     </main>
   );
 }

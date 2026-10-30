@@ -9,6 +9,7 @@ import { useStore } from "@/lib/store";
 import { ReportDialog } from "@/components/Dialogs";
 import { Empty } from "@/components/Page";
 import { StrangerAvatar } from "@/components/LetterReader";
+import { ReplyCare, careCode } from "@/components/SupportPanel";
 
 const time = (iso) => new Date(iso).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
 const STATUS = { pending: "Awaiting reply", active: "Open", declined: "Declined", closed: "Closed" };
@@ -126,17 +127,18 @@ function ChatView({ id, onChanged }) {
   useEffect(() => { sound.play("open"); refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t); }, [refresh]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs.length]);
 
-  const send = async (e) => {
+  const [care, setCare] = useState(null);
+  const send = async (e, ack = false) => {
     e?.preventDefault();
     if (!text.trim()) return;
-    setBusy(true);
+    setBusy(true); setCare(null);
     try {
-      const { data } = await http.post(`/conversations/${id}/messages`, { content: text });
+      const { data } = await http.post(`/conversations/${id}/messages`, { content: text, acknowledge_crisis: ack });
       sound.play("send");
       setText("");
       lastRef.current = data.created_at;
       setMsgs((p) => [...p, data]);
-    } catch (e2) { toast.error(errMsg(e2)); }
+    } catch (e2) { const c = careCode(e2); if (c) setCare(c); else toast.error(errMsg(e2)); }
     setBusy(false);
   };
 
@@ -203,6 +205,7 @@ function ChatView({ id, onChanged }) {
         </p>
       )}
       <ReportDialog open={report} onOpenChange={setReport} url={`/conversations/${id}/report`} title="Report this conversation" />
+      <ReplyCare code={care} onClose={() => setCare(null)} onSend={() => send(null, true)} />
     </div>
   );
 }

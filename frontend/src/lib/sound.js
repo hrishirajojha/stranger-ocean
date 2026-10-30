@@ -71,7 +71,7 @@ class SoundEngine {
 
   fadeAmbient(sec) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, g = this.amb.gain, target = this.prefs.ambient ? 1 : 0;
+    const t = this.ctx.currentTime, g = this.amb.gain, target = this.prefs.ambient && !this.ambientBlocked ? 1 : 0;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(target, t + sec);
   }
 
@@ -105,6 +105,8 @@ class SoundEngine {
   setPrefs(p) { this.prefs = { ...this.prefs, ...p }; if (p.enabled) this.ensure(); this.apply(); }
 
   setPeriod(period) { this.period = period; }
+
+  setAmbientBlocked(on) { this.ambientBlocked = on; if (this.oceanStarted) this.fadeAmbient(0.8); }
 
   play(name) {
     if (!this.ctx || !this.prefs.enabled || !this.prefs.effects) return;

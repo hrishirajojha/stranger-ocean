@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
+import { ReplyCare, careCode } from "./SupportPanel";
 
 export const REASONS = ["Harassment", "Threats", "Hate speech", "Spam", "Explicit content", "Scam", "Personal information", "Self-harm concern", "Other"];
 
@@ -43,16 +44,17 @@ export function ReportDialog({ open, onOpenChange, url, title = "Report this let
 export function ReplyDialog({ open, onOpenChange, letter }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const send = async () => {
-    setBusy(true);
+  const [care, setCare] = useState(null);
+  const send = async (ack = false) => {
+    setBusy(true); setCare(null);
     try {
-      const { data } = await http.post(`/letters/${letter.id}/reply`, { content: text });
+      const { data } = await http.post(`/letters/${letter.id}/reply`, { content: text, acknowledge_crisis: ack });
       sound.play("send");
       toast.success("Your reply is drifting toward them.", {
         description: data.demo_author ? "This is a demo letter, its author is a sample account and may never answer." : "If they accept, a private conversation will open.",
       });
       setText(""); onOpenChange(false);
-    } catch (e) { toast.error(errMsg(e)); }
+    } catch (e) { const c = careCode(e); if (c) setCare(c); else toast.error(errMsg(e)); }
     setBusy(false);
   };
   return (
@@ -64,10 +66,11 @@ export function ReplyDialog({ open, onOpenChange, letter }) {
           placeholder="Dear stranger…" className="parchment-lines w-full bg-transparent font-letter text-[17px] text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40" />
         <div className="flex items-center justify-between">
           <span className="text-xs text-[#2C221E]/50" data-testid="reply-char-count">{text.length}/2000</span>
-          <button data-testid="reply-send-button" disabled={text.trim().length < 2 || busy} onClick={send} className="btn-ink px-6 py-2.5 text-sm disabled:opacity-40">
+          <button data-testid="reply-send-button" disabled={text.trim().length < 2 || busy} onClick={() => send()} className="btn-ink px-6 py-2.5 text-sm disabled:opacity-40">
             {busy ? "Sending…" : "Send reply"}
           </button>
         </div>
+        <ReplyCare code={care} onClose={() => setCare(null)} onSend={() => send(true)} />
       </DialogContent>
     </Dialog>
   );

@@ -7,7 +7,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
@@ -18,7 +18,7 @@ from starlette.middleware.cors import CORSMiddleware
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-from moderation import moderate  # noqa: E402
+from moderation import moderate, pick_for_mood  # noqa: E402
 from seed import seed_demo  # noqa: E402
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
@@ -45,7 +45,7 @@ def stranger(n):
 
 # ---------- rate limiting ----------
 _hits = defaultdict(list)
-LIMITS = {"letter": (5, 600), "reply": (10, 600), "message": (40, 60), "report": (20, 600), "identity": (20, 600)}
+LIMITS = {"letter": (5, 600), "reply": (10, 600), "message": (40, 60), "report": (20, 600), "identity": (20, 600), "mood": (20, 600)}
 
 
 def rate_limit(key: str, action: str):
@@ -181,7 +181,7 @@ async def letter_out(doc, uid, authors=None):
     touched = await db.reactions.find_one({"user_id": uid, "letter_id": doc["id"]})
     return {"id": doc["id"], "title": doc.get("title", ""), "content": doc["content"], "category": doc.get("category"),
             "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False),
-            "is_mine": doc["author_id"] == uid, "saved": bool(saved), "touched": bool(touched),
+            "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
             "status": doc["status"] if doc["author_id"] == uid else None}
 
 
@@ -244,6 +244,44 @@ class LetterIn(BaseModel):
     title: str = Field("", max_length=120)
     content: str = Field(min_length=1, max_length=3000)
     category: Optional[str] = None
+    crisis_choice: Optional[Literal["send", "private"]] = None
+
+
+CARE_MSG = "It sounds like you're carrying a lot right now. You don't have to carry it alone."
+
+
+def check_crisis(mod: dict, acknowledged: bool):
+    if mod.get("danger"):
+        raise HTTPException(409, {"code": "danger", "message": CARE_MSG})
+    if mod.get("crisis") and not acknowledged:
+        raise HTTPException(409, {"code": "crisis", "message": CARE_MSG})
+
+
+async def is_heavy_letter(letter_id):
+    doc = await db.letters.find_one({"id": letter_id}, {"_id": 0, "heavy": 1, "care_flag": 1})
+    return bool(doc and (doc.get("heavy") or doc.get("care_flag")))
+
+
+class MoodIn(BaseModel):
+    feeling: str = Field(min_length=2, max_length=500)
+
+
+@api.post("/letters/mood")
+async def letter_for_mood(body: MoodIn, user=Depends(current_user)):
+    rate_limit(user["id"], "mood")
+    f = await eligible_filter(user["id"], None)
+    docs = await db.letters.aggregate([{"$match": f}, {"$sample": {"size": 40}},
+                                       {"$project": {"_id": 0}}]).to_list(40)
+    if not docs:
+        raise HTTPException(404, "The ocean is quiet right now. No bottles to find.")
+    try:
+        idx = await pick_for_mood(body.feeling, docs)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Claude mood pick failed: %s", exc)
+        raise HTTPException(503, "The ocean is hard to read right now. Please try again in a moment.")
+    if idx is None:
+        return {"match": False, "letter": None}
+    return {"match": True, "letter": await letter_out(docs[idx], user["id"])}
 
 
 @api.post("/letters")
@@ -258,12 +296,15 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
     if mod["action"] == "block":
         reason = "personal information" if "personal_info" in mod["labels"] else ", ".join(mod["labels"]).replace("_", " ")
         raise HTTPException(422, f"This letter can't be released. It looks like it contains {reason}. Please edit it and try again.")
-    status = "pending_review" if mod["action"] == "flag" else "published"
+    held = mod["danger"]
+    if mod["crisis"] and not held and not body.crisis_choice:
+        raise HTTPException(409, {"code": "crisis", "message": CARE_MSG})
+    status = "private" if held or body.crisis_choice == "private" else "published"
     doc = {"id": str(uuid.uuid4()), "author_id": user["id"], "title": body.title.strip(), "content": content,
            "category": body.category, "status": status, "is_demo": False, "report_count": 0,
-           "moderation": mod, "created_at": now_iso()}
+           "care_flag": mod["crisis"], "heavy": mod["heavy"], "held": held, "moderation": mod, "created_at": now_iso()}
     await db.letters.insert_one(dict(doc))
-    return await letter_out(doc, user["id"])
+    return {**await letter_out(doc, user["id"]), "held": held}
 
 
 @api.get("/me/letters")
@@ -358,6 +399,7 @@ async def report_letter(letter_id: str, body: ReportIn, user=Depends(current_use
 # ---------- conversations ----------
 class ReplyIn(BaseModel):
     content: str = Field(min_length=2, max_length=2000)
+    acknowledge_crisis: bool = False
 
 
 @api.post("/letters/{letter_id}/reply")
@@ -378,9 +420,10 @@ async def reply_letter(letter_id: str, body: ReplyIn, user=Depends(current_user)
                                                 "status": {"$in": ["pending", "active"]}}, {"_id": 0})
     if existing:
         raise HTTPException(409, "You've already sent a reply to this letter.")
-    mod = await moderate(body.content, "message")
+    mod = await moderate(body.content, "message", strict=await is_heavy_letter(letter_id))
     if mod["action"] == "block":
         raise HTTPException(422, "This reply can't be sent. Please keep it kind and safe.")
+    check_crisis(mod, body.acknowledge_crisis)
     t = now_iso()
     conv = {"id": str(uuid.uuid4()), "letter_id": letter_id, "participants": [user["id"], author_id],
             "requester_id": user["id"], "author_id": author_id, "status": "pending", "left_by": None,
@@ -516,6 +559,7 @@ async def report_conv(cid: str, body: ReportIn, user=Depends(current_user)):
 
 class MessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
+    acknowledge_crisis: bool = False
 
 
 @api.post("/conversations/{cid}/messages")
@@ -533,9 +577,10 @@ async def send_message(cid: str, body: MessageIn, user=Depends(current_user)):
     text = body.content.strip()
     if not text:
         raise HTTPException(422, "Empty message")
-    mod = await moderate(text, "message")
+    mod = await moderate(text, "message", strict=await is_heavy_letter(conv["letter_id"]))
     if mod["action"] == "block":
         raise HTTPException(422, "This message can't be sent. Please keep it kind and safe.")
+    check_crisis(mod, body.acknowledge_crisis)
     t = now_iso()
     msg = {"id": str(uuid.uuid4()), "conversation_id": cid, "sender_id": user["id"], "content": text,
            "created_at": t, "flagged": mod["action"] == "flag", "moderation": mod}

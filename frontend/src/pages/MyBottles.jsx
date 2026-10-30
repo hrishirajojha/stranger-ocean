@@ -73,7 +73,7 @@ export default function MyBottles() {
             <div className="surface-light rounded-3xl divide-y divide-[#071C31]/10 overflow-hidden">
               {(mine || []).map((l) => (
                 <BottleRow key={l.id} l={l} testid={`my-letter-${l.id}`}
-                  meta={<>{l.status === "pending_review" ? <span className="text-[#8B261D]" data-testid="my-letter-review-badge">Under review</span> : "Floating"} · {l.reply_count} {l.reply_count === 1 ? "reply" : "replies"} · {l.touched_count} touched · {ago(l.created_at)}</>}>
+                  meta={<>{l.status === "pending_review" ? <span className="text-[#8B261D]" data-testid="my-letter-review-badge">Under review</span> : l.status === "private" ? <span data-testid="my-letter-private-badge">Kept private</span> : "Floating"} · {l.reply_count} {l.reply_count === 1 ? "reply" : "replies"} · {l.touched_count} touched · {ago(l.created_at)}</>}>
                   <Link to={`/letter/${l.id}`} data-testid={`my-letter-open-${l.id}`} className="text-xs underline underline-offset-2">Open</Link>
                   <button data-testid={`my-letter-delete-${l.id}`} onClick={() => setToDelete(l)} aria-label="Delete letter" className="p-1.5 rounded-full hover:bg-[#8B261D]/10 hover:text-[#8B261D]"><Trash2 className="w-4 h-4" /></button>
                 </BottleRow>

@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { ReplyDialog, ReportDialog } from "./Dialogs";
+import { ContentNote, NeedSupportLink } from "./SupportPanel";
 
 export const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 export const ago = (iso) => {
@@ -48,6 +49,8 @@ export function TornParchment({ children, className = "", testid }) {
 export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemoved }) {
   const [reply, setReply] = useState(false);
   const [report, setReport] = useState(false);
+  const [shownId, setShownId] = useState(null);
+  const veiled = letter.heavy && !letter.is_mine && shownId !== letter.id;
 
   const toggle = async (kind) => {
     try {
@@ -108,10 +111,15 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
               {letter.is_demo && <span className="text-[9px] uppercase tracking-widest text-[#2C221E]/45 border border-[#2C221E]/20 rounded-full px-2 py-0.5 ml-1" data-testid="letter-demo-badge">Demo</span>}
             </div>
             {letter.title && <h2 data-testid="letter-title" className="font-head text-3xl sm:text-4xl leading-tight mb-5 text-[#2C221E] text-center">{letter.title}</h2>}
-            <div data-testid="letter-content" className="font-letter text-[18px] sm:text-[21px] leading-[1.75] text-[#2C221E] max-h-[44dvh] sm:max-h-[46vh] overflow-y-auto pr-1 space-y-5">
-              {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+            {veiled ? <ContentNote onReveal={() => setShownId(letter.id)} /> : (
+              <div data-testid="letter-content" className="font-letter text-[18px] sm:text-[21px] leading-[1.75] text-[#2C221E] max-h-[44dvh] sm:max-h-[46vh] overflow-y-auto pr-1 space-y-5">
+                {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+              </div>
+            )}
+            <div className="flex items-center justify-between mt-6">
+              {letter.heavy && !veiled ? <NeedSupportLink className="text-[#2C221E]/60 hover:text-[#2C221E]" /> : <span />}
+              <p className="text-[11px] text-[#2C221E]/45">{fmtDate(letter.created_at)}</p>
             </div>
-            <p className="text-[11px] text-[#2C221E]/45 mt-6 text-right">{fmtDate(letter.created_at)}</p>
           </motion.div>
         </TornParchment>
       </motion.div>

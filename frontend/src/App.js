@@ -11,6 +11,7 @@ import OceanCanvas from "@/three/OceanCanvas";
 import FallbackOcean from "@/three/FallbackOcean";
 import { AppNav, LandingNav } from "@/components/Nav";
 import { AudioControl, SoundGate } from "@/components/Sound";
+import HomeOcean from "@/home/HomeOcean";
 import Landing from "@/pages/Landing";
 import Ocean from "@/pages/Ocean";
 import Discover from "@/pages/Discover";
@@ -95,7 +96,7 @@ function Shell() {
 
   return (
     <div className="App">
-      {webgl ? <OceanCanvas /> : <FallbackOcean />}
+      {landing ? (webgl ? <HomeOcean /> : <FallbackOcean />) : webgl ? <OceanCanvas /> : <FallbackOcean />}
       <div className="ocean-dim" style={{ opacity: landing || explore ? 0 : 1 }} />
       <div className={`app-layer ${explore || landing ? "pointer-events-none" : ""}`}>
         {landing ? <div className="pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}
@@ -126,8 +127,8 @@ function Shell() {
           </div>
         )}
       </div>
-      <div className={`pointer-events-auto ${/^\/(write|conversations\/)/.test(loc.pathname) ? "hidden md:block" : ""}`}><AudioControl /></div>
-      <SoundGate />
+      {!landing && <div className={`pointer-events-auto ${/^\/(write|conversations\/)/.test(loc.pathname) ? "hidden md:block" : ""}`}><AudioControl /></div>}
+      {!landing && <SoundGate />}
       <Toaster theme="dark" position="top-center" />
     </div>
   );
