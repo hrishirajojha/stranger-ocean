@@ -221,7 +221,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode
   // ---------- Time of day: interpolated states ----------
   const C = (h) => new THREE.Color(h);
   const STATES = {
-    day: { elev: 14, az: 172, dome: 1, exposure: 0.5, fog: C(0xcde6ec), fogDensity: 0.00005, water: C(0x0b3d6e).multiplyScalar(2.05),
+    day: { elev: 14, az: window.innerWidth / window.innerHeight > 1.2 ? 166 : 172, dome: 1, exposure: 0.5, fog: C(0xcde6ec), fogDensity: 0.00005, water: C(0x0b3d6e).multiplyScalar(2.05),
       sunColor: C(0xffffff), distortion: 2.2, rf0: 0.04, sss: 0.45, raw: true, sparkle: 1.0, grey: 0.0,
       reflTint: new THREE.Vector3(0.4, 0.66, 0.92), clarity: 0.86, deep: C(0x0a3d62), deepGlow: C(0x1d6688),
       lightC: C(0xfffbf2), lightI: 3.6, hemiC: C(0xcfe2f5), hemiG: C(0x1d4a66), hemiI: 1.7,

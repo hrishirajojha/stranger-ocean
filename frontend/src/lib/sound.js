@@ -27,7 +27,7 @@ class SoundEngine {
   }
 
   load(name, file) {
-    return fetch(BASE + file).then((r) => r.arrayBuffer())
+    return fetch(BASE + file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej)))
       .then((buf) => { this.buffers[name] = buf; })
       .catch(() => {});

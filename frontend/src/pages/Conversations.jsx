@@ -62,7 +62,7 @@ export default function Conversations() {
     <main data-testid="conversations-page" className="px-4 sm:px-8 pt-20 md:pt-28 pb-24 md:pb-10 max-w-6xl mx-auto">
       <div className="grid md:grid-cols-[340px_1fr] gap-5 md:h-[calc(100dvh-150px)]">
         <section className={`${id ? "hidden md:flex" : "flex"} flex-col min-h-0`}>
-          <h1 className="font-head text-4xl sm:text-5xl mb-5 fade-up">Conversations</h1>
+          <h1 className="font-head text-4xl sm:text-5xl mb-5 fade-up">Letters</h1>
           <div className="glass rounded-full p-1 flex mb-4 w-max">
             <button data-testid="conversations-tab-all" onClick={() => setTab("all")} className={`px-4 py-2 rounded-full text-[13px] transition-colors ${tab === "all" ? "bg-[#F2E5D7] text-[#071C31]" : ""}`}>Conversations</button>
             <button data-testid="conversations-tab-requests" onClick={() => setTab("requests")} className={`px-4 py-2 rounded-full text-[13px] transition-colors ${tab === "requests" ? "bg-[#F2E5D7] text-[#071C31]" : ""}`}>

@@ -15,16 +15,18 @@ function CategoryPill() {
   const category = useStore((s) => s.oceanCategory);
   const setCategory = useStore((s) => s.setOceanCategory);
   return (
-    <div className="reading-fade fixed left-4 md:left-8 top-[72px] md:top-[88px] pointer-events-none z-20">
+    <div className="reading-fade fixed inset-x-0 top-[80px] md:top-[96px] flex justify-center px-4 pointer-events-none z-20">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <button type="button" data-testid="ocean-category-pill" className="pointer-events-auto nav-frost rounded-full pl-4 pr-3 min-h-[44px] text-[#F8F5EF]/85 hover:text-[#F8F5EF] flex items-baseline gap-1.5 transition-colors">
-            <span className="text-xs font-medium">Letters about</span>
-            <span className="font-head italic text-lg leading-none" data-testid="ocean-category-label">{category || "anything"}</span>
-            <ChevronDown className="w-3.5 h-3.5 opacity-70 self-center" />
+          <button type="button" data-testid="ocean-category-pill" className="category-pill nav-frost pointer-events-auto">
+            <span className="category-pill-content">
+              <span className="category-pill-prefix">Letters about</span>
+              <span className="category-pill-name" data-testid="ocean-category-label">{category || "anything"}</span>
+            </span>
+            <ChevronDown className="category-pill-chevron" strokeWidth={1.75} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={8} data-testid="ocean-category-menu"
+        <DropdownMenuContent align="center" sideOffset={8} data-testid="ocean-category-menu"
           className="nav-frost w-56 max-h-[min(60vh,26rem)] overflow-y-auto rounded-2xl !border-[rgba(248,245,239,0.22)] !bg-[rgba(10,30,50,0.45)] text-[#F8F5EF] p-1.5">
           {[null, ...CATS].map((c) => (
             <DropdownMenuItem key={slug(c)} onSelect={() => setCategory(c)} data-testid={`ocean-category-${slug(c)}`}
