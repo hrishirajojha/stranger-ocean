@@ -81,9 +81,10 @@ const WAVE_D = "M0 5 C 4.5 2, 9 2.4, 13 4.8 S 21.5 8.2, 26 5.4 S 34 2.6, 38 5 C 
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function FlowWave({ id }) {
+  const reducePref = useStore((s) => s.prefs.reducedMotion);
   return (
     <motion.span layoutId={id} className="nav-wave" data-testid="nav-active-wave" aria-hidden
-      transition={{ duration: reduceMotion() ? 0 : 0.5, ease: "easeInOut" }}>
+      transition={{ duration: reducePref || reduceMotion() ? 0 : 0.5, ease: "easeInOut" }}>
       <svg viewBox="0 0 76 9" className="nav-wave-svg" fill="none">
         <path d={WAVE_D} stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>

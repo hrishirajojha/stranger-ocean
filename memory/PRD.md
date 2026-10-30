@@ -1,7 +1,7 @@
 # Letters to a Stranger — PRD (current state)
 
 ## Product
-An anonymous, cinematic web app where people write heartfelt letters, put them in glass bottles on an open sea, and open bottles from strangers. Every visitor gets an anonymous identity ("Stranger #1234"). There's no audio.
+An anonymous, cinematic web app where people write heartfelt letters, put them in glass bottles on an open sea, and open bottles from strangers. Every visitor gets an anonymous identity ("Stranger #1234").
 
 ## Experience
 - **Ocean scene** (vanilla Three.js r147 via CDN, `frontend/src/home/`). The same component runs on Home (`/`), The Ocean (`/ocean`) and, dimmed, behind the other pages.
@@ -15,6 +15,22 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - **Fonts**: Newsreader (headlines and letter text), Figtree (UI), Nothing You Could Do (sign-offs and the Stranger badge).
 - **Fallback** (no WebGL): a looping calm daytime sea video (`/video/day-sea.mp4`, about 1.6 MB).
 - Favicons and `manifest.webmanifest` (theme and background #0a2a45).
+
+## Navigation (app pages)
+- A frosted strip with Ocean, Write, My Bottles and Letters (/conversations), all styled the same: Figtree 15px with an 18px line icon. The settings gear and bell sit at the far right.
+- One shared hand-drawn wave underline glides between items (framer layoutId) and drifts gently in a loop.
+- Each icon animates on hover and when you arrive on its page (ripple, quill, bobbing bottle, envelope flap).
+- Wax-seal badges show letters_unread + pending_requests and bottles_unread.
+- Below 768px the items move to a bottom tab bar.
+- Reduced motion (OS setting or the in-app setting) turns off the glide, drift and icon animations.
+- /ocean category pill: one line, centred 16px below the nav, "Letters about *anything*".
+
+## Sound (frontend/src/lib/sound.js, Web Audio)
+- Files in /public/audio: ocean.mp3 and sfx/*.mp3.
+- The ambient loop plays at gain 0.25 with a 4s fade-in on the first gesture and dips to half while reading.
+- Effects play at 0.5 (splash at 0.4): no duplicates, at most 3 at once, and glass-tink no more than once per 400 ms and never on mobile.
+- The sound button bottom-right and the Settings > Sound tab (on, ambience, effects, volume) control it. Choices are saved in lts_prefs. Reduced motion starts muted.
+- There's an optional notification chime (notify_sound).
 
 ## AI (Emergent LLM key, emergentintegrations)
 - **Moderation**: Claude Sonnet 5.5 checks letters, replies and messages. It blocks harassment, threats, hate, sexual content, spam, scams and personal info. It also flags heavy, crisis and danger signals. If the AI is unavailable, a regex fallback runs instead.

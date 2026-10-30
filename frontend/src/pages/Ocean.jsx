@@ -15,7 +15,7 @@ function CategoryPill() {
   const category = useStore((s) => s.oceanCategory);
   const setCategory = useStore((s) => s.setOceanCategory);
   return (
-    <div className="reading-fade fixed inset-x-0 top-[80px] md:top-[96px] flex justify-center px-4 pointer-events-none z-20">
+    <div className="reading-fade fixed inset-x-0 top-[80px] md:top-[74px] flex justify-center px-4 pointer-events-none z-20">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" data-testid="ocean-category-pill" className="category-pill nav-frost pointer-events-auto">

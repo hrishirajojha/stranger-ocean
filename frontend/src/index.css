@@ -262,6 +262,9 @@
 @media (prefers-reduced-motion: reduce) {
   .nav-wave-svg, .nav-item .nav-svg *, .nav-item:hover .nav-svg * { animation: none !important; }
 }
+.reduce-motion .nav-wave-svg, .reduce-motion .nav-svg * { animation: none !important; }
+.category-pill:focus { outline: none; }
+.category-pill:focus-visible { outline: 2px solid rgba(248,245,239,0.55); outline-offset: 2px; }
 
 /* Category pill (The Ocean) */
 .category-pill { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; height: 44px; min-height: 44px; padding: 0 16px 0 20px;
