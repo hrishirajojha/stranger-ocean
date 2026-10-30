@@ -8,7 +8,8 @@ const rise = (d) => ({ initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y:
 export default function Landing() {
   return (
     <main data-testid="landing-page" className="relative min-h-[100dvh] flex flex-col justify-end md:justify-center px-6 sm:px-10 lg:px-24 pb-32 md:pb-40 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
-      <div className="reading-fade relative max-w-2xl md:mt-20 text-center md:text-left mx-auto md:mx-0">
+      <div className="reading-fade isolate relative max-w-2xl md:mt-20 text-center md:text-left mx-auto md:mx-0">
+          <div aria-hidden className="absolute -inset-x-12 -inset-y-14 -z-10 rounded-[56px] bg-[radial-gradient(ellipse_at_center,rgba(4,14,26,0.42),rgba(4,14,26,0)_70%)]" />
         <motion.h1 {...rise(0.6)} className="font-head text-[2.7rem] sm:text-6xl lg:text-[5.2rem] leading-[1] tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.35)]" data-testid="landing-title">
           Letters to a Stranger
         </motion.h1>

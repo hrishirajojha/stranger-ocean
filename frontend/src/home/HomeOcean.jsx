@@ -178,7 +178,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         onScene: (k) => useStore.setState({ homeScene: k }),
       });
       oceanRef.current = o;
-      o.switchTo(useStore.getState().period === "dusk" ? "dusk" : "day");
+      o.switchTo(useStore.getState().period || "day");
       if (pending.current) setTimeout(() => oceanRef.current?.pickNear(), 1200);
     }).catch(() => alive && setFailed(true));
     const onKey = (e) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"][data-state="open"]')) closeRef.current(); };
@@ -197,7 +197,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
     };
   }, [reduce, u]);
 
-  useEffect(() => { oceanRef.current?.switchTo(period === "dusk" ? "dusk" : "day"); }, [period]);
+  useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
 
   if (failed) return <FallbackOcean />;
   return (
