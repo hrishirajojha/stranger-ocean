@@ -1,0 +1,48 @@
+{
+  "summary": "Frontend-only test of the Home ocean (WebGL lens view), the shared AppNav on Home, the gear menu, the Settings Visual quality card, the __ocean debug handle, the sun Day<->Dusk tap, bottle open/close, and the sound engine (ambience, dip, mute/unmute ramps, SFX order). Tested at 1920x1080, 1920x800, 1280x720 (desktop) and 390x844 (mobile). Almost everything works. One critical mobile bug: on mobile Home, the 'How are you feeling?' mood pill sits on top of the bottom tab bar and blocks the Write and Bottles tabs. One minor mobile overlap: the caption runs under the sound button.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MoodPill on Home (mobile 390x844)", "issue": "mood-pill-button is at y 784-826 and x 104-286. mobile-bottom-nav is at y 777-834. So the pill covers the middle of the tab bar. document.elementFromPoint at the centre of mobile-nav-write returns mood-pill-button, which means the Write and Bottles tabs cannot be tapped on Home. Root cause: Landing.jsx line 33 renders <MoodPill /> with no bottom offset class. Ocean.jsx passes className='bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-24'. Give Landing a similar offset that clears the bottom nav, the caption and the sound button.", "selector": "[data-testid=mood-pill-button]", "priority": "CRITICAL"},
+      {"component": "Landing caption vs SoundButton (mobile)", "issue": "landing-caption spans the full width (x 0-390, y 724-752). sound-toggle-button is at x 330-374, y 716-760. The button covers the end of 'Some feelings are meant to travel.' Neither of them overlaps the bottom nav (that requirement passes). Fix: add right padding to the caption on mobile, or move one of them.", "selector": "[data-testid=landing-caption]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home at Dusk (1280x720)", "issues": ["The dusk sun sits at about x 41%, y 42-46%, just to the right of and behind the hero subtitle 'A safe space to share...'. It is faint and hard to find or tap, so the 'Tap the sun' hint is hard to discover at Dusk. The hit test does land on the canvas there, so a tap still works."]},
+      {"screen": "Home at Light quality (level 2+)", "issues": ["Bottles close to the camera in the underwater pass show strong stair-step/pixelated edges, because the 'under' render target is at low resolution. At High quality this looks fine."]}
+    ]
+  },
+  "passed_checks": [
+    "Home canvas home-ocean-canvas renders. No console errors and no THREE.WebGLProgram or shader errors (console captured at 1920x1080, High quality)",
+    "desktop-nav is visible on Home with ocean/write/bottles/letters and none of them is-active. Clicking desktop-nav-ocean goes to /ocean, the item becomes is-active, and 1 visible nav-active-wave appears",
+    "Logo goes to / from /write. There are 2 logo-home-link elements; the first (compact, md:hidden) has a 0 rect at desktop, so use :visible. landing-nav-get-started and landing-nav-about are gone",
+    "The gear opens nav-gear-menu. identity-badge reads 'Stranger #3455' in the 'Nothing You Could Do' handwritten font. nav-menu-settings, safety and about go to /settings, /safety and /about",
+    "made-with-emergent-link is visible next to the logo at 1920 (x 258, small pill)",
+    "Mobile: mobile-bottom-nav is visible with 4 tabs and desktop-nav is hidden. landing-caption and sound-toggle-button do not overlap the nav",
+    "Settings > Environment: Time of day shows only Automatic, Daytime and Dusk. Visual quality shows Auto/High/Light, with Auto active by default. Choosing Light saves lts_prefs.quality='light' and it is still active after reload. Choosing High saves 'high'",
+    "/?debug=1: __ocean.level() returned 0 (High), 4 (Auto in SwiftShader) and 2 (Light, per data-quality). The canvas data-quality attribute matches. __ocean.sample([[0.5,0.5],[0.5,0.2]]) returned ['#6790b3','#367eb4']",
+    "Sun: at 1920x800 (day) the sun is at about x 61%, y 18%. Hovering shows the tooltip 'Tap the sun' with a pointer cursor. Day->Dusk tap plays sun-shimmer and the scene changes to dusk (sound.mood switched to dusk via onScene; store homeScene is set by the same callback). Dusk->Day tap also works (plays sun-shimmer, mood goes to day, the scene brightens)",
+    "Bottle: a click at (58%, 80%) picks a bottle. The card opens with data-open=true (about 29s in SwiftShader) and shows the letter text, Reply, Save and 'Let it drift back'. home-letter-close returns to the ocean (data-open=false, body reading flag cleared)",
+    "Sound: ctx is running, buffers.ocean is loaded plus all 11 SFX, and ambSrc.loop is true. amb fades in over about 4s (0.21 -> 0.57 -> 0.80 -> 1). breath gain stayed in 0.18-0.259 and kept changing. lp stayed in 1401-2188 Hz. amb dips to 0.5 while a letter is open and returns to 1 after close",
+    "Mute: lts_prefs.soundOn=false and master ramps to 0 in about 1s of ctx time (0.411 partway). Unmute: soundOn=true and master ramps 0 -> 1 over about 2.2s of ctx time",
+    "SFX order on open: bottle-lift, cork-pop, paper-slide, paper-unroll (a glass-tink from the hover came first). On close: paper-unroll, cork-close, bottle-splash. Sun tap: sun-shimmer",
+    "Regression: /ocean shows ocean-category-pill and mood-pill. /write, /bottles, /conversations, /settings, /safety and /about render with desktop-nav"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "CRITICAL: Fix the MoodPill position on mobile Home. Landing.jsx <MoodPill /> needs a bottom offset like Ocean.jsx has, because it currently covers the Write/Bottles tabs of mobile-bottom-nav",
+    "Stop landing-caption from overlapping sound-toggle-button on mobile (add right padding, or move one of them)",
+    "Optional: make the Dusk sun easier to find (it sits behind the hero subtitle), and consider a higher underwater RT scale at Light quality to reduce pixelated near bottles"
+  ],
+  "critical_code_review_comments": [
+    "homeOceanScene.js is 1011 lines. Consider splitting it (bottles, quality monitor, passes)",
+    "Nav.jsx renders two logo-home-link elements (compact for mobile and full for lg). The duplicate testid makes strict selectors ambiguous",
+    "In headless SwiftShader the pick and release animations take about 30s each. This is expected given about 1-2 fps, but it confirms the timeline is frame-driven"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "92% (12 of 13 requested checks pass; mobile nav is blocked by the MoodPill)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use wait_until='commit' and wait 9-12s. Use 1280x720 with quality 'light' so the WebGL runs faster. Wrap window.__ltsSound.play to log SFX. Find the sun by hovering until home-bottle-tooltip has class 'on' with the text 'Tap the sun': day is about (63%,15%) at 1280x720, dusk about (41%,42%). The bottle pick at (58%,80%) worked. Allow up to 60s for the card to open and close. Use sound.mood.lp[0] (1200 = dusk) as a proxy for homeScene because the store is not on window. The playbook 'Jev route' check does not apply: there is no such route and this was a frontend-only request."
+}

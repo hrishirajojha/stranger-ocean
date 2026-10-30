@@ -320,9 +320,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   const LEVELS = [
     { pr: 2, under: 0.6, bottles: 1, parts: 1, shafts: 1, glitter: 1, msaa: 4 },
     { pr: 2, under: 0.6, bottles: 0.5, parts: 1, shafts: 1, glitter: 1, msaa: 4 },
-    { pr: 2, under: 0.4, bottles: 0.5, parts: 1, shafts: 1, glitter: 1, msaa: 0 },
-    { pr: 1.5, under: 0.4, bottles: 0.5, parts: 0.4, shafts: 0, glitter: 0, msaa: 0 },
-    { pr: 1, under: 0.33, bottles: 0.5, parts: 0.4, shafts: 0, glitter: 0, msaa: 0 },
+    { pr: 2, under: 0.5, bottles: 0.5, parts: 1, shafts: 1, glitter: 1, msaa: 0 },
+    { pr: 1.5, under: 0.5, bottles: 0.5, parts: 0.4, shafts: 0, glitter: 0, msaa: 0 },
+    { pr: 1, under: 0.45, bottles: 0.5, parts: 0.4, shafts: 0, glitter: 0, msaa: 0 },
   ];
   const LIGHT = 3;
   let qMode = quality === "low" ? "light" : quality, level = -1, pendingLevel = -1, saver = startLight;
@@ -403,7 +403,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       cloudAmt: 0.5, cloudCol: T(0xf5f9fb), cloudShade: T(0xc6d9e6), islandAmt: 0.5, islandCol: T(0x8fb2bf),
       fogD: 0.0035, scale: 1, ripple: 0.9,
       bFill: 0, bRim: 0, bFres: 0, bFresA: 0, bSpec: 0, bEmis: 0, bUnder: 0, glassO: 0.27, glassEnv: 2.4 },
-    dusk: { elev: 0.7, az: 188, gH: 0.035,
+    dusk: { elev: 0.7, az: 174, gH: 0.035,
       skyTop: T(0x2b2f5c), skyMid: T(0x7b5e92), skyGlow: T(0xe7a59a), skyHor: T(0xf6c9a8), sun: T(0xffd7ad), discR: 0.026, glowI: 0.45,
       seaHor: T(0xb08a96), seaMid: T(0x5a5478), seaNear: T(0x20264a), path: T(0xffc79a), pathAmt: 0.9, glitter: 0.35,
       hl: C(0xf3d9d2), uTop: T(0x4b5f86), uMid: T(0x2c3a62), uBot: T(0x0f1730), uFogD: 0.3, shaft: T(0xd4adc3), shaftAmt: 0.07, caus: 0.5,

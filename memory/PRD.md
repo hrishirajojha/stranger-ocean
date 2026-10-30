@@ -49,7 +49,17 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - CORS_ORIGINS is set to the app's own domain.
 - Letters, saves, replies → conversations, messages, notifications, blocks, reports, moderation queue (`X-Admin-Key`).
 
+## Half-submerged lens scene (June 2026, see memory/COLOUR_PLAN.md)
+- The scene loads only three.min.js; Water and Sky are not used. There are 3 passes: above water into aboveRT (HalfFloat, MSAA on High), underwater into underRT (lower resolution), then a composite with the living waterline, wash-ups, droplets, refraction wobble, caustics, the 30% highlight, ACES, exposure and sRGB, which all happen once, here. `?debug=1` exposes `window.__ocean.sample([[x,y]])` for pixel readback.
+- Gerstner waves roll toward the viewer: a swell of 16 m, 0.6 m and 6 s, plus crossing medium waves and fine ripples. The CPU `wave()` matches the GPU `gerstner()` within 25 m. There's no drift. The camera rises, falls and tilts with the wave.
+- Bottles: 35 on desktop and 18 on mobile, placed 0.8–6 m away inside the field of view on a 1.1 m jittered grid, plus 3 bottles right in front. Each is ~0.6 m long, half above the water, and rides in place.
+- Bottles have their own lighting, injected with onBeforeCompile: fill, sunset rim, glass fresnel, shoulder highlight, and emissive paper and cork. It's on at Dusk and off at Day.
+- Visual quality is Auto / High / Light in Settings (lts_prefs.quality). Auto estimates the level from the device on load, then adapts to the real frame rate across levels 0–4. Battery saver or reduced motion caps it at Light.
+- Sound: the ambience breathes with the wave under the viewer, through a breath gain and a lowpass filter (different per scene).
+- Nav: Home uses the same AppNav. The gear opens a menu with the Stranger number, Settings, Safety and About. The Made with Emergent badge is small and next to the logo.
+
 ## Backlog
+- P0 (after the user approves Day/Dusk): Night mode from the colour plan (moon, stars, moon path, moonlight shafts, bioluminescence), added to the sun tap and Settings.
 - P1: Next/previous letter inside the home letter card.
 - P2: Bottle-release animation on the ocean after writing a letter.
 - P2: Let the "Graphics quality" setting control the scene's resolution.
