@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Dices, X } from "lucide-react";
 import { http, errMsg } from "@/lib/api";
 
 const useKeyboardOffset = () => {
@@ -15,7 +15,7 @@ const useKeyboardOffset = () => {
 
 const surface = (letter) => window.dispatchEvent(new CustomEvent("lts-mood-letter", { detail: letter }));
 
-export function MoodPill() {
+export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-area-inset-bottom,0px))] md:bottom-24" }) {
   const [state, setState] = useState("idle");
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
@@ -39,11 +39,11 @@ export function MoodPill() {
     input.current?.blur();
     run(async () => (await http.post("/letters/mood", { feeling: text.trim() })).data.letter);
   };
-  const random = () => run(async () => (await http.get("/letters/random")).data);
+  const random = () => run(async () => (await http.get("/letters/random", { params: { category: category || undefined } })).data);
 
   const line = "glass rounded-full px-5 py-2.5 text-sm text-[#F8F5EF]/90";
   return (
-    <div data-testid="mood-pill" className="reading-fade fixed z-40 left-1/2 bottom-[calc(1.1rem+env(safe-area-inset-bottom,0px))] md:bottom-24 w-[min(26rem,calc(100vw-2rem))] flex justify-center pointer-events-none transition-transform duration-300"
+    <div data-testid="mood-pill" className={`reading-fade fixed z-40 left-1/2 ${className} w-[min(26rem,calc(100vw-2rem))] flex justify-center pointer-events-none transition-transform duration-300`}
       style={{ transform: `translate(-50%, ${-kb}px)` }}>
       <div className="pointer-events-auto max-w-full">
         {state === "idle" && (
@@ -58,6 +58,10 @@ export function MoodPill() {
               onBlur={() => { if (!text.trim()) setState("idle"); }} onKeyDown={(e) => { if (e.key === "Escape") setState("idle"); }}
               placeholder="I feel…" aria-label="How are you feeling?" data-testid="mood-input"
               className="flex-1 min-w-0 bg-transparent text-sm text-[#F8F5EF] placeholder:text-[#F8F5EF]/50 outline-none" />
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={random} data-testid="mood-surprise-button"
+              className="shrink-0 flex items-center gap-1.5 px-3 min-h-[32px] rounded-full text-xs text-[#F8F5EF]/80 hover:text-white hover:bg-white/10 transition-colors mr-1">
+              <Dices className="w-3.5 h-3.5" /> Surprise me
+            </button>
             <button type="submit" disabled={text.trim().length < 2} aria-label="Find a letter" data-testid="mood-submit-button"
               className="w-8 h-8 rounded-full bg-[#F8F5EF] text-[#071C31] flex items-center justify-center disabled:opacity-40 transition-opacity">
               <ArrowRight className="w-4 h-4" />

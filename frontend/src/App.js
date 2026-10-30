@@ -7,8 +7,7 @@ import { useStore } from "@/lib/store";
 import { ensureIdentity, http } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { hourFor, periodOf } from "@/lib/environment";
-import OceanCanvas from "@/three/OceanCanvas";
-import FallbackOcean from "@/three/FallbackOcean";
+import FallbackOcean from "@/components/FallbackOcean";
 import { AppNav, LandingNav } from "@/components/Nav";
 import { AudioControl, SoundGate } from "@/components/Sound";
 import HomeOcean from "@/home/HomeOcean";
@@ -85,18 +84,19 @@ function useIdentityAndCounts() {
 function Shell() {
   const loc = useLocation();
   const webgl = useStore((s) => s.webgl);
-  const setOceanMode = useStore((s) => s.setOceanMode);
+  const category = useStore((s) => s.oceanCategory);
   const me = useStore((s) => s.me);
   const landing = loc.pathname === "/";
   const explore = loc.pathname === "/ocean";
   useEnvironmentClock();
   useSoundBoot();
   useIdentityAndCounts();
-  useEffect(() => { setOceanMode(landing ? "hero" : explore ? "explore" : "ambient"); window.scrollTo(0, 0); }, [landing, explore, setOceanMode]);
+  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  const onEmptyCategory = (c) => { toast(`No letters about ${c} yet`, { description: "Showing all letters instead." }); useStore.setState({ oceanCategory: null }); };
 
   return (
     <div className="App">
-      {landing ? (webgl ? <HomeOcean /> : <FallbackOcean />) : webgl ? <OceanCanvas /> : <FallbackOcean />}
+      {webgl ? <HomeOcean mode={landing ? "home" : explore ? "explore" : "ambient"} category={category} onEmptyCategory={onEmptyCategory} /> : <FallbackOcean />}
       <div className="ocean-dim" style={{ opacity: landing || explore ? 0 : 1 }} />
       <div className={`app-layer ${explore || landing ? "pointer-events-none" : ""}`}>
         {landing ? <div className="lts-nav pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}

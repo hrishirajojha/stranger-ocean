@@ -1,5 +1,5 @@
 // Port of letters-ocean.html (three r147 globals): day & dusk with a clickable sun.
-export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, onProgress, onClosed, onScene }) {
+export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, mode: mode0 = "home", canPick, onPick, onProgress, onClosed, onScene }) {
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
   const SPEED = reduceMotion ? 0.35 : 1.0;
   const disposables = [];
@@ -204,7 +204,15 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
   const envDay = daySky.clone(); envScene.add(envDay);
   let envRT = null;
 
-  const bottles = createBottles({ THREE, scene, renderer, isMobile, track });
+  const bottles = createBottles({ THREE, scene, renderer, track });
+
+  // ---------- Scroll-driven swim ----------
+  const ROUTE = 300, HOME_MAX_IZ = Math.ceil((ROUTE + 12) / bottles.CELL);
+  const EASE = reduceMotion ? 0.25 : 0.08;
+  const travel = { target: 0, d: 0, amt: 0, lastZ: null };
+  let mode = mode0;
+  const halfView = () => Math.min(THREE.MathUtils.degToRad(58), Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) * camera.aspect) + THREE.MathUtils.degToRad(9));
+  let half = halfView();
 
   // ---------- Time of day: interpolated states ----------
   const C = (h) => new THREE.Color(h);
@@ -314,11 +322,11 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
   let hovered = null, sunHover = false;
   const busy = () => !!seq;
   const pick = (b) => {
-    if (seq || !b) return;
+    if (seq || !b || (canPick && !canPick())) return;
     hovered = null; sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default";
     const u = b.userData;
     seq = { b, t: 0, dir: 1 };
-    onPick(bottles.list.indexOf(b));
+    onPick(u.id);
     if (reduceMotion) { seq.t = T.end; lastU = 1; onProgress(1); return; }
     scene.add(u.scroll);
     u.scrollMats.forEach((mt) => { mt.transparent = true; mt.opacity = 1; mt.needsUpdate = true; });
@@ -349,10 +357,12 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
     let o = hits[0].object; while (o && !bottles.list.includes(o)) o = o.parent;
     return o;
   }
-  const onMove = (e) => {
-    lookTarget.x = (e.clientX / window.innerWidth - 0.5);
-    lookTarget.y = (e.clientY / window.innerHeight - 0.5);
-    if (seq) { hovered = null; sunHover = false; return; }
+  const ptr = { clientX: 0, clientY: 0, inside: false };
+  const swimming = () => travel.amt > 0.35;
+  const updateHover = (e) => {
+    if (seq || mode === "ambient" || swimming()) {
+      hovered = null; sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default"; return;
+    }
     setRay(e);
     hovered = hitBottle();
     sunHover = !hovered && !trans && raycaster.intersectObject(sunHit).length > 0;
@@ -361,8 +371,14 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
     tipEl.classList.toggle("on", !!hovered || sunHover);
     if (hovered || sunHover) tipEl.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 16}px)`;
   };
+  const onMove = (e) => {
+    lookTarget.x = (e.clientX / window.innerWidth - 0.5);
+    lookTarget.y = (e.clientY / window.innerHeight - 0.5);
+    ptr.clientX = e.clientX; ptr.clientY = e.clientY; ptr.inside = true;
+    updateHover(e);
+  };
   const onClick = (e) => {
-    if (seq) return;
+    if (seq || mode === "ambient" || travel.amt > 0.5) return;
     setRay(e);
     const b = hitBottle();
     if (b) { pick(b); return; }
@@ -371,9 +387,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
       sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default";
     }
   };
-  const onLeave = () => { hovered = null; sunHover = false; tipEl.classList.remove("on"); };
+  const onLeave = () => { ptr.inside = false; hovered = null; sunHover = false; tipEl.classList.remove("on"); };
   const onResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    half = halfView(); travel.lastZ = null;
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
   canvas.addEventListener("pointermove", onMove);
@@ -390,7 +407,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
   const mLocal = new THREE.Matrix4(), mWorld = new THREE.Matrix4();
   const pA = new THREE.Vector3(), qA = new THREE.Quaternion(), sA = new THREE.Vector3();
   const pC = new THREE.Vector3(), sC = new THREE.Vector3(), lp = new THREE.Vector3(), lq = new THREE.Quaternion(), ls = new THREE.Vector3(1, 1, 1);
-  let t = 0, rippleT = 0, raf = 0;
+  let t = 0, rippleT = 0, raf = 0, frameN = 0;
 
   function poseBottle(b) {
     const u = b.userData, x = seq.t, e = pickE(x);
@@ -440,13 +457,26 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
 
     look.x += (lookTarget.x - look.x) * 0.03;
     look.y += (lookTarget.y - look.y) * 0.03;
-    const cs = swell(0, 0, t);
-    camera.position.set(0, cs.h * 0.7 + 1.0, 0);
+    const prevD = travel.d;
+    travel.d += (travel.target - travel.d) * (1 - Math.pow(1 - EASE, dt * 60));
+    if (Math.abs(travel.target - travel.d) < 0.0005) travel.d = travel.target;
+    const vel = Math.abs(travel.d - prevD) / Math.max(dt, 1e-4);
+    travel.amt += (Math.min(1, vel / 1.5) - travel.amt) * Math.min(1, dt * 3);
+    const camZ = -travel.d, sw = reduceMotion ? 0 : travel.amt, ph = (travel.d / 1.5) * Math.PI * 2;
+    const cs = swell(0, camZ, t);
+    camera.position.set(0, cs.h * 0.7 + 1.0 + Math.sin(ph) * 0.035 * sw, camZ);
     camera.rotation.order = "YXZ";
     camera.rotation.y = -look.x * 0.2;
-    camera.rotation.x = -0.04 - look.y * 0.03 + cs.gz * 0.3;
-    camera.rotation.z = cs.gx * 0.22;
+    camera.rotation.x = -0.04 - look.y * 0.03 + cs.gz * 0.3 - 0.035 * travel.amt;
+    camera.rotation.z = cs.gx * 0.22 + Math.sin(ph * 0.5) * 0.022 * sw;
     camera.updateMatrixWorld();
+    water.position.z = camZ; sky.position.z = camZ; daySky.position.z = camZ;
+    deep.position.z = camZ; deepGlow.position.z = camZ - 25;
+    if (travel.lastZ === null || Math.abs(camZ - travel.lastZ) > 0.25) {
+      travel.lastZ = camZ;
+      bottles.update(camZ, half, mode === "explore" ? 1e9 : HOME_MAX_IZ, seq?.b);
+    }
+    if (ptr.inside && !seq && ++frameN % 4 === 0 && travel.target !== travel.d) updateHover(ptr);
     camera.getWorldDirection(fwd);
     upV.set(0, 1, 0).applyQuaternion(camera.quaternion);
 
@@ -466,6 +496,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
       u.vy += ((tgt - u.y) * k - u.vy * c) * st;
       u.y += u.vy * st;
       b.position.set(x, u.y, z);
+      const dd = Math.hypot(u.x, u.z - camZ);
+      if (dd < 3.8) bottles.setFull(u, true); else if (dd > 4.2) bottles.setFull(u, false);
+      u.fade = Math.min(1, u.fade + dt * 1.4);
+      if (!u.isFull) u.lite.opacity = u.liteO * u.fade * sm(seg(dd, 15, 13));
       tn.set(-s.gx, 1, -s.gz).normalize();
       u.nrm.lerp(tn, 1 - Math.exp(-st * 2.2)).normalize();
       q.setFromUnitVectors(up, u.nrm);
@@ -478,7 +512,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
       u.hov += ((hovered === b ? 1 : 0) - u.hov) * Math.min(1, dt * 8);
       if (u.hov > 0.001) {
         b.position.y += 0.06 * u.hov;
-        u.body.material.envMapIntensity = u.baseEnv * (1 + 0.9 * u.hov);
+        u.body.material.envMapIntensity = (u.isFull ? bottles.ENV_FULL : bottles.ENV_LITE) * (1 + 0.9 * u.hov);
       }
       if (seq && seq.b === b && !reduceMotion) poseBottle(b);
     }
@@ -500,12 +534,23 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
   raf = requestAnimationFrame(frame);
 
   return {
-    count: bottles.list.length,
     switchTo,
+    setMode(m) {
+      if (m === mode) return;
+      const fresh = m !== "ambient";
+      mode = m;
+      if (fresh) { travel.target = travel.d = 0; travel.amt = 0; travel.lastZ = null; }
+    },
+    setTravel(d) { if (!seq) travel.target = Math.max(0, d); },
+    pickNear() {
+      const z = camera.position.z;
+      const c = bottles.list.filter((b) => b.userData.fade > 0.5 && b.userData.z - z < -2.2 && b.userData.z - z > -6.5 && Math.abs(b.userData.x) < 2.2);
+      const pool = c.length ? c : bottles.list.filter((b) => b.userData.z - z < -1.5);
+      pick(pool[Math.floor(Math.random() * pool.length)]);
+    },
     toggleScene() { return switchTo(current === "day" ? "dusk" : "day"); },
     busy,
     setCardHeight(px) { cardFrac = THREE.MathUtils.clamp(px / window.innerHeight, 0.3, 0.95); },
-    pickIndex(i) { pick(bottles.list[i]); },
     release,
     dispose() {
       cancelAnimationFrame(raf);
@@ -534,7 +579,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, onPick, on
   };
 }
 
-function createBottles({ THREE, scene, renderer, isMobile, track }) {
+function createBottles({ THREE, scene, renderer, track }) {
   function canvasTex(w, h, draw, repeat) {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     draw(c.getContext("2d"), w, h);
@@ -599,63 +644,89 @@ function createBottles({ THREE, scene, renderer, isMobile, track }) {
   const twineMat = new THREE.MeshStandardMaterial({ map: twineTex, roughness: 1 });
   [glassClear, glassGreen, glassAmber, corkMat, paperMat, paperEndMat, twineMat].forEach(track);
 
-  const list = [];
-  let s2 = 42;
-  const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
-  const GRID = [];
-  {
-    const S = 1.35, half = THREE.MathUtils.degToRad(isMobile ? 17 : 46), dMin = 1.3, dMax = 12;
-    for (let gz = -dMin; gz > -dMax; gz -= S) for (let gx = -dMax; gx < dMax; gx += S) {
-      const x = gx + (Math.random() - 0.5) * S * 0.8, z = gz - (Math.random() - 0.5) * S * 0.8;
-      const d = Math.hypot(x, z), a = Math.atan2(x, -z);
-      if (d >= dMin && d <= dMax && Math.abs(a) <= half) GRID.push([d, THREE.MathUtils.radToDeg(a)]);
-    }
-    GRID.sort((p, q) => p[0] - q[0]);
-  }
+  const ENV_FULL = glassBase.envMapIntensity, ENV_LITE = 2.6;
   const liteBase = { color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.2, depthWrite: false,
-    specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.6, side: THREE.FrontSide };
+    specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: ENV_LITE, side: THREE.FrontSide };
   const liteClear = track(new THREE.MeshPhysicalMaterial(liteBase));
-  const liteGreen = track(new THREE.MeshPhysicalMaterial({ ...liteBase, color: 0xb4d8bc, opacity: 0.34 }));
-  const liteAmber = track(new THREE.MeshPhysicalMaterial({ ...liteBase, color: 0xd0a26c, opacity: 0.4 }));
+  const FULL_V = [[glassClear], [glassGreen], [glassAmber]];
+  const LITE_V = [[0xffffff, 0.2], [0xb4d8bc, 0.34], [0xd0a26c, 0.4]];
   const hitGeo = track(new THREE.BoxGeometry(0.26, 0.5, 0.26));
   const hitMat = track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  for (let i = 0; i < GRID.length; i++) {
-    const [dist, angDeg] = GRID[i];
-    const lite = dist > 4;
+
+  const CELL = 1.35, XMAX = 12, RANGE = 15, IX0 = -Math.ceil(XMAX / CELL), IX1 = Math.ceil(XMAX / CELL) - 1;
+  const hash = (a, b, k) => {
+    let h = Math.imul(a + 7919, 374761393) ^ Math.imul(b + 104729, 668265263) ^ Math.imul(k + 1, -2048144777);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+  const cellAt = (ix, iz) => {
+    const x = (ix + 0.5) * CELL + (hash(ix, iz, 1) - 0.5) * CELL * 0.8;
+    const z = -iz * CELL + 0.05 - (hash(ix, iz, 2) - 0.5) * CELL * 0.8;
+    if (Math.abs(x) > XMAX || Math.hypot(x, z) < 1.3) return null;
+    return { ix, iz, x, z };
+  };
+
+  const pool = [], free = [], active = new Map(), list = [];
+  function makeObj() {
     const g = new THREE.Group();
-    const roll = r2();
-    const withClip = (mtl) => mtl.clone();
-    const glassM = lite ? (roll < 0.6 ? liteClear : roll < 0.85 ? liteGreen : liteAmber) : (roll < 0.6 ? glassClear : roll < 0.85 ? glassGreen : glassAmber);
-    const body = new THREE.Mesh(bottleGeo, withClip(glassM));
-    if (lite) body.renderOrder = 2;
-    const cork = new THREE.Mesh(corkGeo, withClip(corkMat));
-    const paper = new THREE.Mesh(paperGeo, withClip(paperMat));
-    paper.rotation.y = r2() * 6.28;
-    const scroll = new THREE.Group(); scroll.add(paper);
-    if (!lite) {
-      const endA = new THREE.Mesh(paperEndGeo, withClip(paperEndMat)); endA.rotation.x = Math.PI / 2; endA.position.y = 0.0075;
-      const endB = new THREE.Mesh(paperEndGeo, endA.material); endB.rotation.x = Math.PI / 2; endB.position.y = -0.1575;
-      const twine = new THREE.Mesh(twineGeo, withClip(twineMat));
-      scroll.add(endA, endB, twine);
-    }
-    g.add(scroll, cork, body);
-    const scrollMats = [...new Set(scroll.children.map((c) => c.material))];
-    const inner = new THREE.Group(); inner.add(g);
-    g.add(new THREE.Mesh(hitGeo, hitMat));
-    g.rotation.z = Math.PI / 2 - (0.06 + r2() * 0.16);
-    const scale = 1.5 + r2() * 0.35;
-    inner.scale.setScalar(scale);
-    const ang = THREE.MathUtils.degToRad(angDeg);
+    const full = track(glassClear.clone()), lite = track(liteClear.clone());
+    const body = new THREE.Mesh(bottleGeo, lite);
+    const cork = new THREE.Mesh(corkGeo, corkMat.clone());
+    const paper = new THREE.Mesh(paperGeo, paperMat.clone());
+    const endA = new THREE.Mesh(paperEndGeo, paperEndMat.clone()); endA.rotation.x = Math.PI / 2; endA.position.y = 0.0075;
+    const endB = new THREE.Mesh(paperEndGeo, endA.material); endB.rotation.x = Math.PI / 2; endB.position.y = -0.1575;
+    const twine = new THREE.Mesh(twineGeo, twineMat.clone());
+    const scroll = new THREE.Group(); scroll.add(paper, endA, endB, twine);
+    g.add(scroll, cork, body, new THREE.Mesh(hitGeo, hitMat));
+    const inner = new THREE.Group(); inner.add(g); inner.visible = false;
     inner.userData = {
-      scroll, scrollMats, tilt0: g.rotation.z, body, cork, corkY: cork.position.y,
-      hov: 0, pick: 0, pickTo: 0, read: false, baseEnv: body.material.envMapIntensity,
-      g, y: null, vy: 0, nrm: new THREE.Vector3(0, 1, 0),
-      x: Math.sin(ang) * dist, z: -Math.cos(ang) * dist,
-      yaw: r2() * Math.PI * 2, drift: 0.12 + r2() * 0.2, driftDir: r2() * Math.PI * 2,
-      range: 0.5, sink: 0.012 * scale, phase: r2() * 10,
+      g, body, cork, corkY: cork.position.y, scroll, paper, extras: [endA, endB, twine], full, lite, liteO: 0.2, isFull: null,
+      scrollMats: [...new Set(scroll.children.map((c) => c.material))], nrm: new THREE.Vector3(0, 1, 0),
     };
-    scene.add(inner);
-    list.push(inner);
+    scene.add(inner); pool.push(inner);
+    return inner;
   }
-  return { list };
+  function setFull(u, on) {
+    if (u.isFull === on) return;
+    u.isFull = on;
+    u.body.material = on ? u.full : u.lite;
+    u.body.renderOrder = on ? 0 : 2;
+    u.extras.forEach((m) => (m.visible = on));
+  }
+  function assign(obj, c, instant) {
+    const u = obj.userData, r = (k) => hash(c.ix, c.iz, k);
+    const roll = r(3), v = roll < 0.6 ? 0 : roll < 0.85 ? 1 : 2, src = FULL_V[v][0];
+    u.full.attenuationColor.copy(src.attenuationColor); u.full.attenuationDistance = src.attenuationDistance; u.full.thickness = src.thickness;
+    u.lite.color.setHex(LITE_V[v][0]); u.liteO = LITE_V[v][1];
+    u.full.envMapIntensity = ENV_FULL; u.lite.envMapIntensity = ENV_LITE;
+    u.isFull = null; setFull(u, Math.hypot(c.x, c.z - (c.camZ || 0)) < 4);
+    u.paper.rotation.y = r(4) * 6.28;
+    u.tilt0 = Math.PI / 2 - (0.06 + r(5) * 0.16); u.g.rotation.z = u.tilt0;
+    const scale = 1.5 + r(6) * 0.35;
+    obj.scale.setScalar(scale);
+    Object.assign(u, {
+      id: Math.floor(r(9) * 1e6), x: c.x, z: c.z, yaw: r(7) * Math.PI * 2, drift: 0.12 + r(8) * 0.2, driftDir: r(10) * Math.PI * 2,
+      range: 0.5, sink: 0.012 * scale, phase: r(11) * 10, y: null, vy: 0, hov: 0, fade: instant ? 1 : 0,
+    });
+    u.nrm.set(0, 1, 0);
+    obj.visible = true;
+  }
+  let first = true;
+  function update(camZ, half, maxIz, keep) {
+    const want = new Set();
+    const izA = Math.max(1, Math.floor(-camZ / CELL) - 1), izB = Math.min(maxIz, Math.ceil((-camZ + RANGE) / CELL) + 1);
+    for (let iz = izA; iz <= izB; iz++) for (let ix = IX0; ix <= IX1; ix++) {
+      const c = cellAt(ix, iz); if (!c) continue;
+      const dz = c.z - camZ; if (dz > -0.2) continue;
+      if (Math.hypot(c.x, dz) > RANGE || Math.abs(Math.atan2(c.x, -dz)) > half) continue;
+      const key = iz * 1000 + ix;
+      want.add(key);
+      if (!active.has(key)) { c.camZ = camZ; const o = free.pop() || makeObj(); assign(o, c, first); active.set(key, o); }
+    }
+    for (const [key, o] of active) if (!want.has(key) && o !== keep) { o.visible = false; active.delete(key); free.push(o); }
+    list.length = 0; active.forEach((o) => list.push(o));
+    if (keep && !list.includes(keep)) list.push(keep);
+    first = false;
+  }
+  return { list, update, setFull, CELL, ENV_FULL, ENV_LITE };
 }

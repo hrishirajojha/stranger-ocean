@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, useDragControls, useMotionValue, useTransform, animate } from "framer-motion";
 import { Bookmark, BookmarkCheck, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
-import FallbackOcean from "@/three/FallbackOcean";
+import FallbackOcean from "@/components/FallbackOcean";
 import { ContentNote, NeedSupportLink } from "@/components/SupportPanel";
 import { ReplyDialog } from "@/components/Dialogs";
 
@@ -109,14 +110,22 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
   );
 }
 
-export default function HomeOcean() {
+const travelFor = (mode, refH) => {
+  const y = window.scrollY;
+  if (mode === "home") { const max = document.documentElement.scrollHeight - window.innerHeight; return max > 0 ? (y / max) * 300 : 0; }
+  return (y / refH) * (300 / 7);
+};
+const lockScroll = (on) => { document.documentElement.style.overflow = on ? "hidden" : ""; };
+
+export default function HomeOcean({ mode = "home", category = null, onEmptyCategory }) {
   const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
   const period = useStore((s) => s.period);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState(null);
   const [open, setOpen] = useState(false);
-  const overrides = useRef({});
+  const pending = useRef(null);
   const lettersRef = useRef([]);
+  const modeRef = useRef(mode); modeRef.current = mode;
   const grain = useMemo(grainUrl, []);
   const u = useMotionValue(0);
   const backdrop = useTransform(u, (v) => Math.min(1, v * 1.4));
@@ -129,24 +138,48 @@ export default function HomeOcean() {
     else o.release();
   };
   const closeRef = useRef(close); closeRef.current = close;
+  const emptyRef = useRef(onEmptyCategory); emptyRef.current = onEmptyCategory;
 
-  useEffect(() => { http.get("/letters/ocean").then(({ data }) => { lettersRef.current = data; }).catch(() => {}); }, []);
-  useEffect(() => { sound.setAmbientBlocked(true); return () => { sound.setAmbientBlocked(false); delete document.body.dataset.reading; }; }, []);
+  useEffect(() => {
+    if (mode === "ambient") return;
+    let live = true;
+    http.get("/letters/ocean", { params: { limit: 120, category: (mode === "explore" && category) || undefined } }).then(({ data }) => {
+      if (!live) return;
+      if (category && !data.length) { emptyRef.current?.(category); return; }
+      lettersRef.current = data;
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [mode, category]);
+  useEffect(() => {
+    sound.setAmbientBlocked(mode === "home");
+    return () => sound.setAmbientBlocked(false);
+  }, [mode]);
+  useEffect(() => () => { delete document.body.dataset.reading; lockScroll(false); }, []);
   useEffect(() => {
     const art = document.querySelector(".ho-letter article");
     if (picked && art) oceanRef.current?.setCardHeight(art.offsetHeight);
   }, [picked]);
 
   useEffect(() => {
+    oceanRef.current?.setMode(mode);
+    if (mode === "ambient") { closeRef.current(); return; }
+    const refH = window.screen?.height || window.innerHeight;
+    const onScroll = () => oceanRef.current?.setTravel(travelFor(modeRef.current, refH));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [mode]);
+
+  useEffect(() => {
     let alive = true;
     loadThree147().then((THREE) => {
       if (!alive) return;
       const o = createHomeOcean({
-        THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce,
-        onPick: (i) => {
-          const L = lettersRef.current, ref = overrides.current[i] || (L.length ? L[i % L.length] : null);
-          delete overrides.current[i];
-          document.body.dataset.reading = "true";
+        THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
+        canPick: () => !!pending.current || lettersRef.current.length > 0,
+        onPick: (id) => {
+          const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
+          pending.current = null;
+          document.body.dataset.reading = "true"; lockScroll(true);
           setPicked(ref?.content ? ref : null);
           if (ref && !ref.content) http.get(`/letters/${ref.id}`).then(({ data }) => setPicked(data)).catch(() => {});
         },
@@ -154,18 +187,18 @@ export default function HomeOcean() {
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);
         },
-        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; },
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; lockScroll(false); },
         onScene: (k) => useStore.setState({ homeScene: k }),
       });
       oceanRef.current = o;
       o.switchTo(useStore.getState().period === "dusk" ? "dusk" : "day");
+      if (pending.current) setTimeout(() => oceanRef.current?.pickNear(), 1200);
     }).catch(() => alive && setFailed(true));
     const onKey = (e) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"][data-state="open"]')) closeRef.current(); };
     const onMood = (e) => {
-      const o = oceanRef.current; if (!o || !e.detail || o.busy()) return;
-      const i = Math.floor(Math.random() * Math.min(6, o.count));
-      overrides.current[i] = e.detail;
-      o.pickIndex(i);
+      const o = oceanRef.current; if (!e.detail || o?.busy()) return;
+      pending.current = e.detail;
+      o?.pickNear();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("lts-mood-letter", onMood);
@@ -181,13 +214,18 @@ export default function HomeOcean() {
 
   if (failed) return <FallbackOcean />;
   return (
-    <div className="ho-root" data-testid="home-ocean">
+    <div className="ho-root" data-testid="home-ocean" data-mode={mode}>
       <canvas ref={canvasRef} className="ho-sea" data-testid="home-ocean-canvas" aria-label="An open sea with glass bottles drifting on the swell. Tap the sun to change the time of day." />
       <div className="ho-shade" aria-hidden />
       <div className="ho-grain" style={{ backgroundImage: `url(${grain})` }} aria-hidden />
       <div className="ho-tip" ref={tipRef} data-testid="home-bottle-tooltip">Read this letter</div>
-      <motion.div className="ho-backdrop" style={{ opacity: backdrop, pointerEvents: open ? "auto" : "none" }} onClick={() => closeRef.current()} data-testid="home-letter-backdrop" aria-hidden />
-      <LetterCard letter={picked} u={u} open={open} reduce={reduce} onClose={() => closeRef.current()} onLetter={setPicked} />
+      {createPortal(
+        <>
+          <motion.div className="ho-backdrop" style={{ opacity: backdrop, pointerEvents: open ? "auto" : "none" }} onClick={() => closeRef.current()} data-testid="home-letter-backdrop" aria-hidden />
+          <LetterCard letter={picked} u={u} open={open} reduce={reduce} onClose={() => closeRef.current()} onLetter={setPicked} />
+        </>,
+        document.body,
+      )}
     </div>
   );
 }
