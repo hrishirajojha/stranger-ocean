@@ -27,7 +27,7 @@ export default function Landing() {
         </motion.div>
       </div>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2, duration: 2 }}
-        className="reading-fade absolute bottom-[4.4rem] md:bottom-8 inset-x-0 md:inset-x-auto md:left-24 text-center md:text-left font-hand text-lg sm:text-xl text-[#F8F5EF]/90 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)]" data-testid="landing-caption">
+        className="reading-fade absolute bottom-[calc(92px+env(safe-area-inset-bottom,0px))] md:bottom-8 inset-x-0 md:inset-x-auto md:left-24 text-center md:text-left font-hand text-lg sm:text-xl text-[#F8F5EF]/90 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)]" data-testid="landing-caption">
         Some feelings are meant to travel.
       </motion.p>
       <MoodPill />

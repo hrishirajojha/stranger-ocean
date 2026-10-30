@@ -9,7 +9,7 @@ import { hourFor, periodOf } from "@/lib/environment";
 import FallbackOcean from "@/components/FallbackOcean";
 import { sound } from "@/lib/sound";
 import { SoundButton } from "@/components/SoundButton";
-import { AppNav, LandingNav } from "@/components/Nav";
+import { AppNav } from "@/components/Nav";
 import HomeOcean from "@/home/HomeOcean";
 import Landing from "@/pages/Landing";
 import Ocean from "@/pages/Ocean";
@@ -101,7 +101,7 @@ function Shell() {
       {webgl ? <HomeOcean mode={landing ? "home" : explore ? "explore" : "ambient"} category={category} onEmptyCategory={onEmptyCategory} /> : <FallbackOcean />}
       <div className="ocean-dim" style={{ opacity: landing || explore ? 0 : 1 }} />
       <div className={`app-layer ${explore || landing ? "pointer-events-none" : ""}`}>
-        {landing ? <div className="lts-nav pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}
+        <div className="pointer-events-auto"><AppNav /></div>
         {me ? (
           <Routes>
             <Route path="/" element={<Landing />} />
@@ -129,7 +129,7 @@ function Shell() {
           </div>
         )}
       </div>
-      <SoundButton landing={landing} />
+      <SoundButton />
       <Toaster theme="dark" position="top-center" />
     </div>
   );

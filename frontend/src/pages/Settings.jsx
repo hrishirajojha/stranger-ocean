@@ -179,14 +179,14 @@ function Environment() {
       <Card title="Time of day" desc={`By default the ocean follows your local time. It is currently ${PERIOD_LABEL[period].toLowerCase()} on your sea.`}>
         <div className="flex flex-wrap gap-2" data-testid="settings-environment-select">
           <Opt k="env" v="auto" label="Automatic (local time)" testid="env-auto" />
-          {Object.entries(PERIOD_LABEL).map(([v, l]) => <Opt key={v} k="env" v={v} label={l} testid={`env-${v}`} />)}
+          {Object.entries(PERIOD_LABEL).filter(([v]) => v !== "night").map(([v, l]) => <Opt key={v} k="env" v={v} label={l} testid={`env-${v}`} />)}
         </div>
       </Card>
-      <Card title="Graphics quality" desc="Automatic adapts to how well your device is performing.">
-        <div className="flex flex-wrap gap-2">
-          <Opt k="quality" v="auto" label="Automatic" testid="quality-auto" />
+      <Card title="Visual quality" desc="Auto adjusts to how smoothly the ocean runs on your device. Light is easier on phones and batteries.">
+        <div className="flex flex-wrap gap-2" data-testid="settings-quality-select">
+          <Opt k="quality" v="auto" label="Auto" testid="quality-auto" />
           <Opt k="quality" v="high" label="High" testid="quality-high" />
-          <Opt k="quality" v="low" label="Battery saver" testid="quality-low" />
+          <Opt k="quality" v="light" label="Light" testid="quality-light" />
         </div>
       </Card>
       <Card title="Motion">

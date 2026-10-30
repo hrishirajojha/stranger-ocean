@@ -7,7 +7,11 @@ const DEFAULT_PREFS = {
 };
 
 const loadPrefs = () => {
-  try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem("lts_prefs") || "{}") }; }
+  try {
+    const p = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem("lts_prefs") || "{}") };
+    if (p.quality === "low") p.quality = "light";
+    return p;
+  }
   catch { return DEFAULT_PREFS; }
 };
 

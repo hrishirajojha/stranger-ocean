@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LayoutGroup, motion } from "framer-motion";
-import { Bell, Compass, Feather, Inbox, Menu, MessageCircle, Settings, Shuffle, Waves, Info, Shield } from "lucide-react";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Bell, Info, Settings, Shield, SlidersHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
 import { Logo, WaveMark } from "./Logo";
 
@@ -10,17 +10,10 @@ const Seal = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="w
 
 export const MadeWithEmergent = ({ className = "" }) => (
   <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer" data-testid="made-with-emergent-link"
-    className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] tracking-wide text-[#F8F5EF]/85 bg-[#071C31]/40 border border-white/15 backdrop-blur-md hover:bg-white/10 hover:text-white transition-colors ${className}`}>
-    <span className="w-1.5 h-1.5 rounded-full bg-[#D99A78]" /> Made with Emergent
+    className={`nav-frost hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tracking-wide text-[#F8F5EF]/55 hover:text-[#F8F5EF]/90 transition-colors ${className}`}>
+    <span className="w-1 h-1 rounded-full bg-[#D99A78]/80" /> Made with Emergent
   </a>
 );
-
-const Identity = () => {
-  const me = useStore((s) => s.me);
-  return me ? (
-    <Link to="/settings" data-testid="identity-badge" className="font-hand text-base text-[#F8F5EF] hover:text-white transition-colors px-3 py-1 rounded-full bg-[#071C31]/45 backdrop-blur-md border border-white/15">{me.stranger_id}</Link>
-  ) : null;
-};
 
 const BellLink = () => {
   const unread = useStore((s) => s.counts.unread);
@@ -31,51 +24,6 @@ const BellLink = () => {
     </Link>
   );
 };
-
-export function LandingNav() {
-  return (
-    <header className="fixed top-0 inset-x-0 z-40 px-5 sm:px-10 py-5 flex items-center justify-between">
-      <div className="flex items-center gap-4"><Logo /><MadeWithEmergent /></div>
-      <nav className="hidden md:flex items-center gap-7 text-sm text-[#F8F5EF]/85">
-        <NavLink to="/" data-testid="landing-nav-home" className="hover:text-white transition-colors">Home</NavLink>
-        <NavLink to="/ocean" data-testid="landing-nav-ocean" className="hover:text-white transition-colors">The Ocean</NavLink>
-        <NavLink to="/about" data-testid="landing-nav-about" className="hover:text-white transition-colors">About</NavLink>
-        <NavLink to="/bottles" data-testid="landing-nav-bottles" className="hover:text-white transition-colors">My Bottles</NavLink>
-        <Identity />
-        <Link to="/ocean" data-testid="landing-nav-get-started" className="btn-ghost px-5 py-2 text-sm">Get Started</Link>
-      </nav>
-      <MobileMenu testid="landing-mobile-menu-button" />
-    </header>
-  );
-}
-
-function MobileMenu({ testid }) {
-  const [open, setOpen] = useState(false);
-  const loc = useLocation();
-  useEffect(() => setOpen(false), [loc.pathname]);
-  const items = [["/", "Home", Waves], ["/ocean", "The Ocean", Compass], ["/discover", "Explore Letters", Shuffle], ["/write", "Write a Letter", Feather],
-    ["/bottles", "My Bottles", Inbox], ["/conversations", "Letters", MessageCircle], ["/notifications", "Notifications", Bell],
-    ["/settings", "Settings", Settings], ["/safety", "Safety", Shield], ["/about", "About", Info]];
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <button data-testid={testid} aria-label="Open menu" className="md:hidden p-2 -mr-2 rounded-full hover:bg-white/10"><Menu className="w-5 h-5" /></button>
-      </SheetTrigger>
-      <SheetContent side="right" className="glass-strong border-l border-white/10 text-[#F8F5EF] w-[82vw] max-w-sm">
-        <SheetTitle className="font-head text-2xl font-normal mb-2">Menu</SheetTitle>
-        <Identity />
-        <div className="mt-6 flex flex-col">
-          {items.map(([to, label, Icon]) => (
-            <Link key={to} to={to} data-testid={`mobile-menu-${label.toLowerCase().replace(/\s+/g, "-")}`} className="flex items-center gap-3 py-3.5 border-b border-white/5 text-[15px] hover:text-[#D99A78] transition-colors">
-              <Icon className="w-4 h-4 opacity-70" strokeWidth={1.5} /> {label}
-            </Link>
-          ))}
-          <MadeWithEmergent className="!inline-flex mt-6 self-start" />
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
 
 const WAVE_D = "M0 5 C 4.5 2, 9 2.4, 13 4.8 S 21.5 8.2, 26 5.4 S 34 2.6, 38 5 C 42.5 7.4, 47 2.4, 51 4.8 S 59.5 8.2, 64 5.4 S 72 2.6, 76 5";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -162,12 +110,38 @@ function NavItems({ tab }) {
   );
 }
 
-const GearLink = () => (
-  <NavLink to="/settings" data-testid="nav-settings-link" aria-label="Settings"
-    className={({ isActive }) => `nav-frost w-10 h-10 rounded-full flex items-center justify-center transition-colors ${isActive ? "text-[#F8F5EF] !border-[rgba(248,245,239,0.6)]" : "text-[#F8F5EF]/70 hover:text-[#F8F5EF]"}`}>
-    <Settings className="w-[18px] h-[18px]" strokeWidth={1.5} />
-  </NavLink>
-);
+const MENU = [["/settings", "Settings", SlidersHorizontal], ["/safety", "Safety", Shield], ["/about", "About", Info]];
+function GearMenu() {
+  const me = useStore((s) => s.me);
+  const nav = useNavigate();
+  const onSettings = useLocation().pathname.startsWith("/settings");
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger data-testid="nav-settings-link" aria-label="Settings and identity"
+        className={`nav-frost w-10 h-10 rounded-full flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${onSettings ? "text-[#F8F5EF] !border-[rgba(248,245,239,0.6)]" : "text-[#F8F5EF]/70 hover:text-[#F8F5EF]"}`}>
+        <Settings className="w-[18px] h-[18px]" strokeWidth={1.5} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} data-testid="nav-gear-menu"
+        className="nav-frost min-w-[200px] rounded-2xl border-white/15 text-[#F8F5EF] p-1.5 !bg-[rgba(10,30,50,0.55)]">
+        {me && (
+          <>
+            <DropdownMenuLabel className="px-3 pt-2 pb-1.5">
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-[#F8F5EF]/50 font-normal">You are</span>
+              <span data-testid="identity-badge" className="block font-hand text-xl font-normal leading-tight">{me.stranger_id}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="bg-white/10" />
+          </>
+        )}
+        {MENU.map(([to, label, Icon]) => (
+          <DropdownMenuItem key={to} onSelect={() => nav(to)} data-testid={`nav-menu-${label.toLowerCase()}`}
+            className="rounded-xl px-3 py-2 text-sm gap-2.5 cursor-pointer focus:bg-white/10 focus:text-[#F8F5EF]">
+            <Icon className="w-4 h-4 opacity-70" strokeWidth={1.5} /> {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export function AppNav() {
   return (
@@ -175,14 +149,13 @@ export function AppNav() {
       <header className="reading-fade fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3">
         <div className="md:hidden"><Logo compact /></div>
         <Link to="/" data-testid="tablet-logo-link" aria-label="Home" className="hidden md:block lg:hidden"><WaveMark className="w-8 h-8 text-[#D99A78]" /></Link>
-        <div className="hidden lg:flex items-center gap-4"><Logo /><MadeWithEmergent className="!hidden 2xl:!inline-flex" /></div>
+        <div className="hidden lg:flex items-center gap-3"><Logo /><MadeWithEmergent /></div>
         <nav data-testid="desktop-nav" className="hidden md:flex items-center gap-0.5 nav-frost nav-bar rounded-full px-1.5 py-0.5 absolute left-1/2 -translate-x-1/2">
           <NavItems />
         </nav>
         <div className="flex items-center gap-1.5 md:gap-2">
-          <span className="hidden xl:inline"><Identity /></span>
           <BellLink />
-          <GearLink />
+          <GearMenu />
         </div>
       </header>
       <MobileBottomNav />

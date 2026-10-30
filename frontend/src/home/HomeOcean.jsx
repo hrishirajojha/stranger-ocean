@@ -113,6 +113,7 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
 export default function HomeOcean({ mode = "home", category = null, onEmptyCategory }) {
   const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
   const period = useStore((s) => s.period);
+  const quality = useStore((s) => s.prefs.quality);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState(null);
   const [open, setOpen] = useState(false);
@@ -160,6 +161,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
       if (!alive) return;
       const o = createHomeOcean({
         THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
+        quality: useStore.getState().prefs.quality, startLight: reduce || !!useStore.getState().prefs.reducedMotion,
         canPick: () => !!pending.current || lettersRef.current.length > 0,
         onPick: (id) => {
           const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
@@ -175,7 +177,8 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         },
         onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); },
         onSound: (n) => sound.play(n, n === "bottle-splash" ? 0.4 : 0.5),
-        onScene: (k) => useStore.setState({ homeScene: k }),
+        onScene: (k) => { sound.setScene(k); useStore.setState({ homeScene: k }); },
+        onSwell: (k) => sound.swell(k),
       });
       oceanRef.current = o;
       o.switchTo(useStore.getState().period || "day");
@@ -198,6 +201,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   }, [reduce, u]);
 
   useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
+  useEffect(() => { oceanRef.current?.setQuality(quality); }, [quality]);
 
   if (failed) return <FallbackOcean />;
   return (
