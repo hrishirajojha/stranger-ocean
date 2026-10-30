@@ -43,7 +43,7 @@ export function MoodPill() {
 
   const line = "glass rounded-full px-5 py-2.5 text-sm text-[#F8F5EF]/90";
   return (
-    <div data-testid="mood-pill" className="fixed z-40 left-1/2 -translate-x-1/2 bottom-[calc(1.1rem+env(safe-area-inset-bottom,0px))] md:bottom-24 w-[min(26rem,calc(100vw-2rem))] flex justify-center pointer-events-none transition-transform duration-300"
+    <div data-testid="mood-pill" className="reading-fade fixed z-40 left-1/2 bottom-[calc(1.1rem+env(safe-area-inset-bottom,0px))] md:bottom-24 w-[min(26rem,calc(100vw-2rem))] flex justify-center pointer-events-none transition-transform duration-300"
       style={{ transform: `translate(-50%, ${-kb}px)` }}>
       <div className="pointer-events-auto max-w-full">
         {state === "idle" && (

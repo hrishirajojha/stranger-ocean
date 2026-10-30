@@ -20,8 +20,14 @@ export const errMsg = (e, fallback = "Something went wrong. Please try again.") 
   return fallback;
 };
 
+const deviceId = () => {
+  let d = localStorage.getItem("lts_device");
+  if (!d) { d = crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`; localStorage.setItem("lts_device", d); }
+  return d;
+};
+
 export async function createIdentity() {
-  const { data } = await http.post("/identity");
+  const { data } = await http.post("/identity", null, { headers: { "X-Device-Id": deviceId() } });
   setToken(data.token);
   return data;
 }

@@ -111,7 +111,7 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
               {letter.is_demo && <span className="text-[9px] uppercase tracking-widest text-[#2C221E]/45 border border-[#2C221E]/20 rounded-full px-2 py-0.5 ml-1" data-testid="letter-demo-badge">Demo</span>}
             </div>
             {letter.title && <h2 data-testid="letter-title" className="font-head text-3xl sm:text-4xl leading-tight mb-5 text-[#2C221E] text-center">{letter.title}</h2>}
-            {veiled ? <ContentNote onReveal={() => setShownId(letter.id)} /> : (
+            {veiled ? <ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onNext || onClose} /> : (
               <div data-testid="letter-content" className="font-letter text-[18px] sm:text-[21px] leading-[1.75] text-[#2C221E] max-h-[44dvh] sm:max-h-[46vh] overflow-y-auto pr-1 space-y-5">
                 {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
               </div>

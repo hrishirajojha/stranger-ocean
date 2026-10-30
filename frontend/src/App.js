@@ -62,7 +62,7 @@ function useIdentityAndCounts() {
   const setMe = useStore((s) => s.setMe);
   const setCounts = useStore((s) => s.setCounts);
   const latest = useRef(undefined);
-  useEffect(() => { ensureIdentity().then(setMe).catch(() => toast.error("Could not reach the ocean. Please refresh.")); }, [setMe]);
+  useEffect(() => { ensureIdentity().then(setMe).catch((e) => toast.error(e?.response?.status === 429 ? "The ocean is busy right now. Please try again in a few minutes." : "Could not reach the ocean. Please refresh.")); }, [setMe]);
   useEffect(() => {
     if (!me) return;
     const poll = async () => {
@@ -99,7 +99,7 @@ function Shell() {
       {landing ? (webgl ? <HomeOcean /> : <FallbackOcean />) : webgl ? <OceanCanvas /> : <FallbackOcean />}
       <div className="ocean-dim" style={{ opacity: landing || explore ? 0 : 1 }} />
       <div className={`app-layer ${explore || landing ? "pointer-events-none" : ""}`}>
-        {landing ? <div className="pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}
+        {landing ? <div className="lts-nav pointer-events-auto"><LandingNav /></div> : <div className="pointer-events-auto"><AppNav /></div>}
         {me ? (
           <Routes>
             <Route path="/" element={<Landing />} />

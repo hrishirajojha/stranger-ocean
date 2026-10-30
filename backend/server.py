@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -45,7 +45,7 @@ def stranger(n):
 
 # ---------- rate limiting ----------
 _hits = defaultdict(list)
-LIMITS = {"letter": (5, 600), "reply": (10, 600), "message": (40, 60), "report": (20, 600), "identity": (20, 600), "mood": (20, 600)}
+LIMITS = {"letter": (5, 600), "reply": (10, 600), "message": (40, 60), "report": (20, 600), "identity_device": (3, 3600), "identity_ip": (100, 600), "mood": (20, 600)}
 
 
 def rate_limit(key: str, action: str):
@@ -53,9 +53,12 @@ def rate_limit(key: str, action: str):
     t = time.time()
     bucket = [x for x in _hits[(key, action)] if t - x < window]
     if len(bucket) >= limit:
-        raise HTTPException(429, "You're moving a little fast. Take a breath and try again shortly.")
+        raise HTTPException(429, "You're moving a little fast. Please try again in a few minutes.")
     bucket.append(t)
     _hits[(key, action)] = bucket
+    if len(_hits) > 50000:
+        for k in [k for k, v in _hits.items() if not v or t - v[-1] > 3600]:
+            del _hits[k]
 
 
 # ---------- identity ----------
@@ -74,16 +77,24 @@ def me_out(u):
 
 
 async def new_number():
-    for _ in range(40):
-        n = random.randint(1000, 9999)
-        if not await db.users.find_one({"stranger_number": n}):
-            return n
-    return random.randint(10000, 99999)
+    for lo, hi in ((1000, 9999), (10000, 99999), (100000, 9999999)):
+        for _ in range(12):
+            n = random.randint(lo, hi)
+            if not await db.users.find_one({"stranger_number": n}, {"_id": 1}):
+                return n
+    return random.randint(10_000_000, 99_999_999)
+
+
+def client_ip(request: Request):
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 
 @api.post("/identity")
-async def create_identity():
-    rate_limit("global", "identity")
+async def create_identity(request: Request, x_device_id: Optional[str] = Header(None)):
+    rate_limit(client_ip(request), "identity_ip")
+    if x_device_id:
+        rate_limit(x_device_id[:64], "identity_device")
     user = {"id": str(uuid.uuid4()), "token": secrets.token_urlsafe(32), "stranger_number": await new_number(),
             "is_demo": False, "created_at": now_iso(), "settings": dict(DEFAULT_SETTINGS)}
     await db.users.insert_one(dict(user))
@@ -181,7 +192,7 @@ async def letter_out(doc, uid, authors=None):
     touched = await db.reactions.find_one({"user_id": uid, "letter_id": doc["id"]})
     return {"id": doc["id"], "title": doc.get("title", ""), "content": doc["content"], "category": doc.get("category"),
             "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False),
-            "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
+            "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
             "status": doc["status"] if doc["author_id"] == uid else None}
 
 
@@ -704,6 +715,7 @@ app.add_middleware(CORSMiddleware, allow_credentials=True,
 async def startup():
     await db.users.create_index("token", unique=True)
     await db.users.create_index("id", unique=True)
+    await db.users.create_index("stranger_number")
     await db.letters.create_index("id", unique=True)
     await db.letters.create_index([("status", 1), ("category", 1)])
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])

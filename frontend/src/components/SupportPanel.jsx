@@ -61,21 +61,24 @@ export function NeedSupportLink({ className = "" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-testid="need-support-link" className={`text-xs underline underline-offset-2 ${className}`}>Need support?</button>
+      <button type="button" onClick={() => setOpen(true)} data-testid="need-support-link" className={`text-xs underline underline-offset-2 min-h-[44px] inline-flex items-center ${className}`}>Need support?</button>
       <SupportPanel open={open} onOpenChange={setOpen} actions={[{ label: "Close", onClick: () => setOpen(false), testid: "support-panel-close" }]} />
     </>
   );
 }
 
-export function ContentNote({ onReveal }) {
+export function ContentNote({ crisis, onReveal, onSkip }) {
   return (
     <div data-testid="content-note" className="text-center py-6 px-2 text-[#2C221E]">
       <p className="eyebrow text-[10px] tracking-[0.25em] opacity-60 mb-3">Content note</p>
-      <p className="font-letter text-lg leading-relaxed">This letter speaks about deep pain. Read it when you feel ready.</p>
-      <div className="flex items-center justify-center gap-5 mt-5">
-        <button type="button" onClick={onReveal} data-testid="content-note-reveal" className="btn-ink px-6 py-2.5 text-sm">Read the letter</button>
-        <NeedSupportLink className="text-[#2C221E]" />
+      <p className="font-letter text-lg leading-relaxed" data-testid="content-note-text">
+        {crisis ? "This letter talks about wanting to not be alive." : "This letter talks about deep pain."} Read when you're ready.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+        <button type="button" onClick={onReveal} data-testid="content-note-reveal" className="ho-btn ho-btn-fill">Read letter</button>
+        {onSkip && <button type="button" onClick={onSkip} data-testid="content-note-skip" className="ho-btn ho-btn-line">Skip</button>}
       </div>
+      <NeedSupportLink className="ho-support mt-3" />
     </div>
   );
 }
