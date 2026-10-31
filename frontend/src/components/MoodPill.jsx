@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Dices, X } from "lucide-react";
+import { X } from "lucide-react";
 import { http, errMsg } from "@/lib/api";
+import { BottleIcon } from "@/components/Nav";
 
 const useKeyboardOffset = () => {
   const [off, setOff] = useState(0);
@@ -27,8 +28,11 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
   const run = async (req) => {
     setState("searching");
     try {
-      const { letter, match = true } = await req();
-      if (!letter) { setState("nomatch"); return; }
+      let { letter, match = true } = await req();
+      if (!letter) {
+        letter = (await http.get("/letters/random", { params: { category: category || undefined } })).data;
+        match = false;
+      }
       surface(letter); setText("");
       if (!match) setState("tide");
       setTimeout(() => setState("idle"), match ? 1400 : 3200);
@@ -41,6 +45,7 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
     run(async () => (await http.post("/letters/mood", { feeling: text.trim() })).data);
   };
   const random = () => run(async () => ({ letter: (await http.get("/letters/random", { params: { category: category || undefined } })).data }));
+  const closeIfEmpty = (e) => { if (!text.trim() && !e.currentTarget.contains(e.relatedTarget)) setState("idle"); };
 
   const line = "glass rounded-full px-5 py-2.5 text-sm text-[#F8F5EF]/90";
   return (
@@ -49,31 +54,37 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
       <div className="pointer-events-auto max-w-full">
         {state === "idle" && (
           <button type="button" onClick={() => setState("open")} data-testid="mood-pill-button"
-            className="glass rounded-full px-6 py-2.5 text-sm text-[#F8F5EF]/90 hover:text-white hover:bg-[rgba(7,28,49,0.75)] transition-colors fade-up">
-            How are you feeling?
+            className="glass rounded-full pl-4 pr-6 py-2.5 text-sm text-[#F8F5EF]/90 hover:text-white hover:bg-[rgba(7,28,49,0.75)] transition-colors fade-up flex items-center gap-2">
+            <span className="w-[18px] h-[18px] -my-1 opacity-85 [&_svg]:w-full [&_svg]:h-full" aria-hidden><BottleIcon /></span>
+            Find a letter for how you feel
           </button>
         )}
         {state === "open" && (
-          <form onSubmit={submit} className="glass rounded-full flex items-center pl-5 pr-1.5 py-1.5 w-[min(26rem,calc(100vw-2rem))] fade-up" data-testid="mood-form">
-            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} enterKeyHint="search"
-              onBlur={() => { if (!text.trim()) setState("idle"); }} onKeyDown={(e) => { if (e.key === "Escape") setState("idle"); }}
-              placeholder="I feel…" aria-label="How are you feeling?" data-testid="mood-input"
-              className="flex-1 min-w-0 bg-transparent text-sm text-[#F8F5EF] placeholder:text-[#F8F5EF]/50 outline-none" />
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={random} data-testid="mood-surprise-button"
-              className="shrink-0 flex items-center gap-1.5 px-3 min-h-[32px] rounded-full text-xs text-[#F8F5EF]/80 hover:text-white hover:bg-white/10 transition-colors mr-1">
-              <Dices className="w-3.5 h-3.5" /> Surprise me
-            </button>
-            <button type="submit" disabled={text.trim().length < 2} aria-label="Find a letter" data-testid="mood-submit-button"
-              className="w-8 h-8 rounded-full bg-[#F8F5EF] text-[#071C31] flex items-center justify-center disabled:opacity-40 transition-opacity">
-              <ArrowRight className="w-4 h-4" />
-            </button>
+          <form onSubmit={submit} onBlur={closeIfEmpty} className="glass rounded-[22px] px-3 pt-3 pb-2.5 w-[min(26rem,calc(100vw-2rem))] fade-up" data-testid="mood-form">
+            <div className="flex items-center gap-2 pl-2">
+              <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} enterKeyHint="search"
+                onKeyDown={(e) => { if (e.key === "Escape") setState("idle"); }}
+                placeholder="e.g. lonely, hopeful, a little lost…" aria-label="How do you feel?" aria-describedby="mood-help" data-testid="mood-input"
+                className="flex-1 min-w-0 bg-transparent text-sm text-[#F8F5EF] placeholder:text-[#F8F5EF]/50 outline-none py-1.5" />
+              <button type="submit" disabled={text.trim().length < 2} data-testid="mood-submit-button"
+                className="shrink-0 rounded-full bg-[#F8F5EF] text-[#071C31] text-xs font-medium px-3.5 h-8 disabled:opacity-40 transition-opacity">
+                Find my bottle
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-3 mt-2 px-2">
+              <p id="mood-help" className="text-[11.5px] leading-snug text-[#F8F5EF]/65" data-testid="mood-help">Tell the sea how you feel. It'll send you a letter that fits.</p>
+              <button type="button" onClick={random} data-testid="mood-surprise-button"
+                className="shrink-0 text-[11.5px] text-[#F8F5EF]/75 underline underline-offset-2 decoration-white/30 hover:text-white transition-colors">
+                Surprise me
+              </button>
+            </div>
           </form>
         )}
-        {state === "tide" && <p className={`${line} font-head italic text-base fade-up`} data-testid="mood-tide">Here's one the tide brought instead.</p>}
-        {state === "searching" && <p className={`${line} italic font-head text-base animate-pulse`} data-testid="mood-searching">Searching the ocean…</p>}
-        {(state === "nomatch" || state === "error") && (
+        {state === "tide" && <p className={`${line} font-head italic text-base fade-up`} data-testid="mood-tide">The tide brought this one for you.</p>}
+        {state === "searching" && <p className={`${line} italic font-head text-base animate-pulse`} data-testid="mood-searching">Searching the ocean for your letter…</p>}
+        {state === "error" && (
           <div className="glass rounded-2xl px-5 py-3 text-sm text-[#F8F5EF]/90 flex items-center gap-3 fade-up" data-testid="mood-nomatch">
-            <span className="flex-1" data-testid="mood-message">{state === "nomatch" ? "Nothing out there quite matches that feeling yet." : msg}</span>
+            <span className="flex-1" data-testid="mood-message">{msg}</span>
             <button type="button" onClick={random} data-testid="mood-random-button" className="underline underline-offset-2 whitespace-nowrap hover:text-white">Open a random letter</button>
             <button type="button" onClick={() => setState("idle")} aria-label="Dismiss" data-testid="mood-dismiss-button" className="p-1 opacity-70 hover:opacity-100"><X className="w-3.5 h-3.5" /></button>
           </div>

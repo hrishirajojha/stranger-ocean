@@ -588,6 +588,8 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("pointerleave", onLeave);
+  const onWinMove = (e) => { if (e.target !== canvas && (hovered || sunHover)) { onLeave(); canvas.style.cursor = "default"; } };
+  window.addEventListener("pointermove", onWinMove, true);
   window.addEventListener("resize", onResize);
 
   // ---------- Loop ----------
@@ -877,6 +879,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("click", onClick);
       canvas.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("pointermove", onWinMove, true);
       window.removeEventListener("resize", onResize);
       if (seq && !reduceMotion) seq.b.userData.g.add(seq.b.userData.scroll);
       const seen = new Set();

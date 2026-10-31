@@ -55,7 +55,7 @@ const QuillIcon = () => (
     <path className="quill-stroke" d="M4 23.2c1.6-.8 3.2.6 5.2-.2" />
   </svg>
 );
-const BottleIcon = () => (
+export const BottleIcon = () => (
   <svg {...svgProps} className="nav-svg ico-bottle">
     <g className="bottle">
       <path d="M10 2.5h4" /><path d="M10.6 2.5v3.4c0 .5-.3 1-.7 1.3C8.1 8.3 7 10 7 12v7a2.5 2.5 0 0 0 2.5 2.5h5A2.5 2.5 0 0 0 17 19v-7c0-2-1.1-3.7-2.9-4.8-.4-.3-.7-.8-.7-1.3V2.5" /><path d="M9.8 13.2h4.4v4.3H9.8z" />

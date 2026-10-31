@@ -162,11 +162,11 @@
 .ho-shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 55% 45%, rgba(0,0,0,0) 55%, rgba(0,10,20,0.28) 100%); }
 .ho-grain { position: fixed; inset: -60px; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay; background-size: 160px 160px; animation: hograin 0.9s steps(6) infinite; }
 @keyframes hograin { 0%{transform:translate(0,0)} 20%{transform:translate(-23px,14px)} 40%{transform:translate(17px,-31px)} 60%{transform:translate(-9px,27px)} 80%{transform:translate(29px,6px)} 100%{transform:translate(0,0)} }
-.ho-tip { position: fixed; left: 0; top: 0; z-index: 55; pointer-events: none; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
+.ho-tip { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
   color: #FBF6EE; background: rgba(20,28,38,0.38); border: 1px solid rgba(251,246,238,0.28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   opacity: 0; transition: opacity .2s ease; white-space: nowrap; }
 .ho-tip.on { opacity: 1; }
-.ho-arrive { position: fixed; left: 0; top: 0; z-index: 54; pointer-events: none; opacity: 0; white-space: nowrap; font-family: var(--font-hand, "Nothing You Could Do", cursive);
+.ho-arrive { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; opacity: 0; white-space: nowrap; font-family: var(--font-hand, "Nothing You Could Do", cursive);
   font-size: 1.05rem; color: #FFF6E6; padding: 2px 12px; border-radius: 999px; background: rgba(14,28,44,0.42); border: 1px solid rgba(255,236,210,0.32);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-shadow: 0 0 10px rgba(255,214,170,0.6); will-change: transform, opacity; }
 .ho-backdrop { position: fixed; inset: 0; z-index: 45; background: rgba(4,8,14,0.4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; }
