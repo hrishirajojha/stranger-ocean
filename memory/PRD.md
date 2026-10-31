@@ -59,6 +59,7 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - Nav: Home uses the same AppNav. The gear opens a menu with the Stranger number, Settings, Safety and About. The Made with Emergent badge is small and next to the logo.
 
 ## Backlog
+- Data (Oct 2026): `backend/scripts/cleanup_test_data.py [--dry]` removes non-demo letters and linked data. `seed_mock` (startup, background, idempotent by content) inserts 40 MOCK_LETTERS with is_demo + mock:true, AI-moderated, and adds authors 1189…9061. Remove all mock letters in one go with `db.letters.deleteMany({mock:true})`.
 - P0 (after the user approves Day/Dusk): Night mode from the colour plan (moon, stars, moon path, moonlight shafts, bioluminescence), added to the sun tap and Settings.
 - P1: Next/previous letter inside the home letter card.
 - P2: Bottle-release animation on the ocean after writing a letter.

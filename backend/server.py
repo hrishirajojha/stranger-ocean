@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import random
@@ -17,7 +18,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 from moderation import moderate, pick_for_mood  # noqa: E402
-from seed import seed_demo  # noqa: E402
+from seed import seed_demo, seed_mock  # noqa: E402
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
@@ -719,6 +720,7 @@ async def startup():
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
     await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
     await seed_demo(db)
+    app.state.mock_seed = asyncio.create_task(seed_mock(db))
 
 
 @app.on_event("shutdown")
