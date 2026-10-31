@@ -7,6 +7,7 @@ export const http = axios.create({ baseURL: API });
 http.interceptors.request.use((c) => {
   const t = localStorage.getItem(TOKEN_KEY);
   if (t) c.headers["X-Stranger-Token"] = t;
+  if (localStorage.getItem("lts_test") === "1") c.headers["X-Test-Run"] = "1";
   return c;
 });
 

@@ -16,7 +16,7 @@ def _env(key):
             return line.split("=", 1)[1].strip().strip('"')
 
 
-mdb = MongoClient(_env("MONGO_URL"))[_env("DB_NAME")]
+mdb = MongoClient(_env("MONGO_URL"))[os.environ["DB_NAME"]]
 
 
 def H(tok):

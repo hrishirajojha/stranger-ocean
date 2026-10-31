@@ -65,3 +65,4 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - P1: Next/previous letter inside the home letter card.
 - P2: Bottle-release animation on the ocean after writing a letter.
 - P2: Let the "Graphics quality" setting control the scene's resolution.
+- Test-data hygiene (Oct 2026): `backend/maintenance.py` holds `purge_test_data`, which matches `\btest` (case-insensitive) or `is_test`, deletes everything linked, and is shared by the CLI script, the moderator endpoint and a one-time startup migration (`migrations` _id `purge_test_data_2026_10`). `is_test` comes from the X-Test-Run header or the frontend's lts_test=1 flag, and `eligible_filter` hides `is_test` letters from non-test users. Pytest runs on an isolated `_test` DB through conftest.py.

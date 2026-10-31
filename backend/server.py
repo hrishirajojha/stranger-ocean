@@ -19,6 +19,7 @@ load_dotenv(ROOT_DIR / ".env")
 
 from moderation import moderate, pick_for_mood  # noqa: E402
 from seed import seed_demo, seed_mock  # noqa: E402
+from maintenance import purge_once, purge_test_data  # noqa: E402
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
@@ -56,12 +57,15 @@ async def rate_limit(key: str, action: str):
 
 
 # ---------- identity ----------
-async def current_user(x_stranger_token: Optional[str] = Header(None)):
+async def current_user(x_stranger_token: Optional[str] = Header(None), x_test_run: Optional[str] = Header(None)):
     if not x_stranger_token:
         raise HTTPException(401, "Missing identity")
     user = await db.users.find_one({"token": x_stranger_token, "is_demo": {"$ne": True}}, {"_id": 0})
     if not user:
         raise HTTPException(401, "Unknown identity")
+    if x_test_run == "1" and not user.get("is_test"):
+        await db.users.update_one({"id": user["id"]}, {"$set": {"is_test": True}})
+        user["is_test"] = True
     return user
 
 
@@ -85,12 +89,14 @@ def client_ip(request: Request):
 
 
 @api.post("/identity")
-async def create_identity(request: Request, x_device_id: Optional[str] = Header(None)):
+async def create_identity(request: Request, x_device_id: Optional[str] = Header(None), x_test_run: Optional[str] = Header(None)):
     await rate_limit(client_ip(request), "identity_ip")
     if x_device_id:
         await rate_limit(x_device_id[:64], "identity_device")
     user = {"id": str(uuid.uuid4()), "token": secrets.token_urlsafe(32), "stranger_number": await new_number(),
             "is_demo": False, "created_at": now_iso(), "settings": dict(DEFAULT_SETTINGS)}
+    if x_test_run == "1":
+        user["is_test"] = True
     await db.users.insert_one(dict(user))
     return {"token": user["token"], **me_out(user)}
 
@@ -195,6 +201,8 @@ async def eligible_filter(uid, category=None):
     excluded_authors = list(await blocked_ids(uid)) + [uid]
     reported = [r["target_id"] async for r in db.reports.find({"reporter_id": uid, "target_type": "letter"}, {"_id": 0})]
     f = {"status": "published", "author_id": {"$nin": excluded_authors}, "id": {"$nin": reported}}
+    if not await db.users.find_one({"id": uid, "is_test": True}, {"_id": 1}):
+        f["is_test"] = {"$ne": True}
     if category:
         f["category"] = category
     return f
@@ -342,6 +350,8 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
     doc = {"id": str(uuid.uuid4()), "author_id": user["id"], "title": body.title.strip(), "content": content,
            "category": body.category, "status": status, "is_demo": False, "report_count": 0,
            "care_flag": mod["crisis"], "heavy": mod["heavy"], "held": held, "moderation": mod, "created_at": now_iso()}
+    if user.get("is_test"):
+        doc["is_test"] = True
     await db.letters.insert_one(dict(doc))
     return {**await letter_out(doc, user["id"]), "held": held}
 
@@ -352,7 +362,7 @@ async def my_letters(user=Depends(current_user)):
     out = []
     for d in docs:
         o = await letter_out(d, user["id"])
-        o["reply_count"] = await db.conversations.count_documents({"letter_id": d["id"]})
+        o["reply_count"] = await db.conversations.count_documents({"letter_id": d["id"], "is_test": {"$ne": True}})
         o["touched_count"] = await db.reactions.count_documents({"letter_id": d["id"]})
         out.append(o)
     return out
@@ -467,9 +477,11 @@ async def reply_letter(letter_id: str, body: ReplyIn, user=Depends(current_user)
     conv = {"id": str(uuid.uuid4()), "letter_id": letter_id, "participants": [user["id"], author_id],
             "requester_id": user["id"], "author_id": author_id, "status": "pending", "left_by": None,
             "created_at": t, "last_message_at": t, "last_read": {user["id"]: t}}
+    if user.get("is_test"):
+        conv["is_test"] = True
     await db.conversations.insert_one(dict(conv))
     await db.messages.insert_one({"id": str(uuid.uuid4()), "conversation_id": conv["id"], "sender_id": user["id"],
-                                  "content": body.content.strip(), "created_at": t,
+                                  "content": body.content.strip(), "created_at": t, "is_test": bool(user.get("is_test")),
                                   "flagged": mod["action"] == "flag", "moderation": mod})
     await notify(author_id, "request", "A stranger replied to your letter",
                  f"{stranger(user['stranger_number'])} found your bottle and wrote back.", f"/conversations/{conv['id']}")
@@ -622,7 +634,7 @@ async def send_message(cid: str, body: MessageIn, user=Depends(current_user)):
     check_crisis(mod, body.acknowledge_crisis)
     t = now_iso()
     msg = {"id": str(uuid.uuid4()), "conversation_id": cid, "sender_id": user["id"], "content": text,
-           "created_at": t, "flagged": mod["action"] == "flag", "moderation": mod}
+           "created_at": t, "flagged": mod["action"] == "flag", "moderation": mod, "is_test": bool(user.get("is_test"))}
     await db.messages.insert_one(dict(msg))
     await db.conversations.update_one({"id": cid}, {"$set": {"last_message_at": t, f"last_read.{user['id']}": t}})
     await notify(other_id, "message", "New message", f"{stranger(user['stranger_number'])}: {text[:80]}",
@@ -688,6 +700,12 @@ async def read_all(user=Depends(current_user)):
 def admin(x_admin_key: Optional[str] = Header(None)):
     if not x_admin_key or not secrets.compare_digest(x_admin_key, os.environ["ADMIN_KEY"]):
         raise HTTPException(403, "Invalid moderator key")
+
+
+@api.post("/moderation/purge-test-data", dependencies=[Depends(admin)])
+async def mod_purge_test_data(dry: bool = True):
+    return await purge_test_data(db, dry)
+
 
 
 @api.get("/moderation/queue", dependencies=[Depends(admin)])
@@ -756,7 +774,9 @@ async def startup():
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
     await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
     await seed_demo(db)
-    app.state.mock_seed = asyncio.create_task(seed_mock(db))
+    if not os.environ["DB_NAME"].endswith("_test"):
+        app.state.mock_seed = asyncio.create_task(seed_mock(db))
+        app.state.purge = asyncio.create_task(purge_once(db, "purge_test_data_2026_10"))
 
 
 @app.on_event("shutdown")
