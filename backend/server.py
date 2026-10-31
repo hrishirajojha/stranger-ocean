@@ -238,8 +238,9 @@ async def ocean_new_letters(since: str, category: Optional[str] = None, user=Dep
         since_dt = since_dt.replace(tzinfo=timezone.utc)
     f = await eligible_filter(user["id"], category)
     f["created_at"] = {"$gt": since_dt.astimezone(timezone.utc).isoformat()}
+    stamp = now_iso()
     docs = await db.letters.find(f, OCEAN_FIELDS).sort("created_at", -1).limit(5).to_list(5)
-    return {"letters": [{**d, "read": False} for d in docs], "now": now_iso()}
+    return {"letters": [{**d, "read": False} for d in docs], "now": stamp}
 
 
 @api.get("/letters/random")

@@ -59,6 +59,7 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - Nav: Home uses the same AppNav. The gear opens a menu with the Stranger number, Settings, Safety and About. The Made with Emergent badge is small and next to the logo.
 
 ## Backlog
+- Live arrivals (Oct 2026): GET /api/letters/ocean/new?since= returns at most 5 newest letters plus `now`. /letters/ocean now lists the 10 newest unread first, then a random sample of unread letters, then read ones; reads are tracked in `reads` and counted in letters.read_count. HomeOcean polls every 30 s (paused when the tab is hidden) and only starts once `me` exists, retrying at 1/2/4 s. Each bottle carries a letter (userData.letter). Tapping a bottle with no letter yet falls back to /letters/random. scene.arrive(letter) pins a new bottle, which drifts in with a glow and a "Just arrived" label while an old read bottle drifts away. With ?debug=1: window.__oceanApi.arrive / arrivalInfo().
 - Data (Oct 2026): `backend/scripts/cleanup_test_data.py [--dry]` removes non-demo letters and linked data. `seed_mock` (startup, background, idempotent by content) inserts 40 MOCK_LETTERS with is_demo + mock:true, AI-moderated, and adds authors 1189…9061. Remove all mock letters in one go with `db.letters.deleteMany({mock:true})`.
 - P0 (after the user approves Day/Dusk): Night mode from the colour plan (moon, stars, moon path, moonlight shafts, bioluminescence), added to the sun tap and Settings.
 - P1: Next/previous letter inside the home letter card.

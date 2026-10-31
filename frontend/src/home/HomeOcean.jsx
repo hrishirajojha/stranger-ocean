@@ -114,6 +114,9 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
   const period = useStore((s) => s.period);
   const quality = useStore((s) => s.prefs.quality);
+  const meKey = useStore((s) => s.me?.stranger_id || null);
+  const meRef = useRef(meKey); meRef.current = meKey;
+  const failRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState(null);
   const [open, setOpen] = useState(false);
@@ -135,17 +138,21 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   const emptyRef = useRef(onEmptyCategory); emptyRef.current = onEmptyCategory;
 
   useEffect(() => {
-    if (mode === "ambient") return;
-    let live = true, since = null, timer = 0;
+    if (mode === "ambient" || !meKey) return;
+    let live = true, since = null, timer = 0, retry = 0;
     const cat = (mode === "explore" && category) || undefined;
-    http.get("/letters/ocean", { params: { limit: 120, category: cat } }).then(({ data }) => {
+    const load = (n) => http.get("/letters/ocean", { params: { limit: 120, category: cat } }).then(({ data }) => {
       if (!live) return;
       if (category && !data.length) { emptyRef.current?.(category); return; }
       lettersRef.current = data;
       oceanRef.current?.setLetters(data);
       since = data.reduce((m, d) => (d.created_at > m ? d.created_at : m), "2000-01-01T00:00:00+00:00");
       return http.get("/letters/ocean/new", { params: { since, category: cat } }).then((r) => { if (live) since = r.data.now; });
-    }).catch(() => {});
+    }).catch((e) => {
+      console.error("Could not load the ocean's letters", e);
+      if (live && n < 3) retry = setTimeout(() => load(n + 1), 1000 * 2 ** n);
+    });
+    load(0);
     const poll = async () => {
       if (!live || !since || document.hidden) return;
       try {
@@ -163,8 +170,8 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
     timer = setInterval(poll, 30000);
     const onVis = () => { if (!document.hidden) poll(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVis); };
-  }, [mode, category]);
+    return () => { live = false; clearInterval(timer); clearTimeout(retry); document.removeEventListener("visibilitychange", onVis); };
+  }, [mode, category, meKey]);
   useEffect(() => () => { delete document.body.dataset.reading; }, []);
   useEffect(() => {
     const art = document.querySelector(".ho-letter article");
@@ -183,15 +190,21 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
       const o = createHomeOcean({
         THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
         quality: useStore.getState().prefs.quality, startLight: reduce || !!useStore.getState().prefs.reducedMotion,
-        canPick: () => !!pending.current || lettersRef.current.length > 0,
+        canPick: () => !!pending.current || !!meRef.current,
         onPick: (letter, id) => {
           const L = lettersRef.current, ref = pending.current || letter || (L.length ? L[id % L.length] : null);
-          pending.current = null;
+          pending.current = null; failRef.current = false;
           document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true);
           setPicked(ref?.content ? ref : null);
-          if (ref && !ref.content) http.get(`/letters/${ref.id}`).then(({ data }) => setPicked(data)).catch(() => {});
+          if (!ref?.content) (ref ? http.get(`/letters/${ref.id}`) : http.get("/letters/random")).then(({ data }) => setPicked(data)).catch((e) => {
+            console.error("Could not open this bottle", e);
+            toast.error(errMsg(e, "This bottle drifted away. Try another one."));
+            failRef.current = true;
+            if (u.get() >= 1) closeRef.current();
+          });
         },
         onProgress: (v) => {
+          if (v >= 1 && failRef.current) { u.set(1); closeRef.current(); return; }
           if (v >= 1 && !unrolled.current) { unrolled.current = true; sound.play("paper-unroll"); }
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);

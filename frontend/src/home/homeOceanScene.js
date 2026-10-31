@@ -555,7 +555,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     }
     setRay(e);
     const prevHover = hovered;
-    hovered = hitBottle();
+    hovered = !canPick || canPick() ? hitBottle() : null;
     if (hovered && hovered !== prevHover) onSound?.("glass-tink");
     sunHover = !hovered && !trans && raycaster.intersectObject(sunHit).length > 0;
     canvas.style.cursor = hovered || sunHover ? "pointer" : "default";
@@ -858,10 +858,15 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     toggleScene() { return switchTo(NEXT[current] || "day"); },
     setLetters(list) {
       letters = list.slice();
-      bottles.list.forEach((b) => { if (!(seq && seq.b === b)) b.userData.letter = null; });
+      for (const a of arrivals) if (!letters.some((l) => l.id === a.b.userData.letter?.id)) letters.unshift(a.b.userData.letter);
+      bottles.list.forEach((b) => { if (!(seq && seq.b === b) && !arrivals.some((a) => a.b === b)) b.userData.letter = null; });
       assignLetters();
     },
     arrive,
+    arrivalInfo: () => arrivals.map((a) => {
+      pC.copy(a.b.position).project(camera);
+      return { id: a.b.userData.letter?.id, x: (pC.x * 0.5 + 0.5) * window.innerWidth, y: (-pC.y * 0.5 + 0.5) * window.innerHeight, settled: a.t >= a.dur };
+    }),
     busy,
     setCardHeight(px) { cardFrac = THREE.MathUtils.clamp(px / window.innerHeight, 0.3, 0.95); },
     release,
