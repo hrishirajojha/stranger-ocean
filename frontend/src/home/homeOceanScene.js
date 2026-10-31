@@ -516,7 +516,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     hovered = null; sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default";
     const u = b.userData;
     seq = { b, t: 0, dir: 1 };
-    onPick(u.id);
+    onPick(u.letter, u.id);
     onSound?.("bottle-lift");
     if (reduceMotion) { seq.t = T_.end; lastU = 1; onProgress(1); return; }
     scene.add(u.scroll);
@@ -530,7 +530,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       u.scrollMats.forEach((mt) => { mt.transparent = false; mt.opacity = 1; mt.needsUpdate = true; });
       u.cork.position.set(0, u.corkY, 0); u.cork.rotation.y = 0;
     }
-    u.read = true; seq = null; lastU = -1;
+    u.read = true; if (u.letter) u.letter.read = true; seq = null; lastU = -1;
     onSound?.("bottle-splash");
     onProgress(0); onClosed();
   }
@@ -642,8 +642,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   function updateBottles(dt) {
     for (const b of [...bottles.list]) {
       const u = b.userData;
-      u.fade = u.leaving ? Math.max(0, u.fade - dt * 0.8) : Math.min(1, u.fade + dt * 0.8);
+      u.fade = u.leaving ? Math.max(0, u.fade - dt * (u.away ? 0.2 : 0.8)) : Math.min(1, u.fade + dt * 0.8);
       if (u.leaving && u.fade <= 0) { bottles.retire(b); continue; }
+      if (u.away) { u.z -= dt * 0.7; u.x += Math.sign(u.x || 1) * dt * 0.15; }
       u.mat.opacity = bottles.glass.o * u.baseO * u.fade;
       u.mat.envMapIntensity = bottles.glass.env;
       const sinkIn = (1 - sm(u.fade)) * 0.35;
@@ -684,6 +685,61 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   }
 
   const aboveOnly = [skyDome, overlay, water, sunGlow];
+
+  // ---------- Letters on bottles + live arrivals ----------
+  let letters = [];
+  const arrivals = [], glowTex = track(new THREE.CanvasTexture(glowCv));
+  const homeD = (b) => Math.hypot(b.userData.hx, b.userData.hz);
+  function assignLetters() {
+    if (!letters.length) return;
+    const alive = bottles.list.filter((b) => !b.userData.leaving);
+    const used = new Set(alive.map((b) => b.userData.letter?.id).filter(Boolean));
+    const freeL = letters.filter((l) => !used.has(l.id));
+    alive.filter((b) => !b.userData.letter).sort((a, b) => homeD(a) - homeD(b))
+      .forEach((b, i) => { b.userData.letter = freeL.length ? freeL[i % freeL.length] : letters[i % letters.length]; });
+  }
+  function endArrival(a) {
+    arrivals.splice(arrivals.indexOf(a), 1);
+    scene.remove(a.glow); a.glow.material.dispose(); a.el.remove();
+  }
+  function arrive(letter) {
+    if (letters.some((l) => l.id === letter.id)) return false;
+    letters.unshift(letter);
+    const spot = bottles.findSpot(half);
+    bottles.dropOne([seq?.b, hovered].filter(Boolean));
+    const b = bottles.pin(spot), u = b.userData;
+    u.letter = letter;
+    const from = reduceMotion ? spot : { x: spot.x * 1.8 + (Math.random() - 0.5) * 3, z: spot.z - 13 };
+    u.x = from.x; u.z = from.z;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe2bd, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    glow.scale.setScalar(0.95); scene.add(glow);
+    const el = document.createElement("div");
+    el.className = "ho-arrive"; el.textContent = "Just arrived"; el.setAttribute("data-testid", "bottle-just-arrived");
+    tipEl.parentElement.appendChild(el);
+    arrivals.push({ b, from, to: spot, t: 0, dur: reduceMotion ? 0 : 8, glow, el });
+    return true;
+  }
+  function moveArrivals(dt) {
+    for (const a of arrivals) {
+      a.t += dt;
+      if (seq && seq.b === a.b) continue;
+      const u = a.b.userData, k = a.dur ? sm(Math.min(1, a.t / a.dur)) : 1;
+      u.x = L(a.from.x, a.to.x, k); u.z = L(a.from.z, a.to.z, k);
+    }
+  }
+  function showArrivals() {
+    for (const a of [...arrivals]) {
+      const u = a.b.userData, settled = a.t - a.dur;
+      if (settled > 6 || u.leaving || (seq && seq.b === a.b)) { endArrival(a); continue; }
+      const on = Math.min(1, a.t / 1.2) * (1 - sm(THREE.MathUtils.clamp((settled - 4.5) / 1.5, 0, 1)));
+      a.glow.position.copy(a.b.position);
+      a.glow.material.opacity = 0.5 * on * (0.85 + 0.15 * Math.sin(t * 2.4));
+      pA.copy(a.b.position); pA.y += 0.3; pA.project(camera);
+      const vis = !seq && pA.z < 1 && Math.abs(pA.x) < 1.05 && Math.abs(pA.y) < 1.05;
+      a.el.style.opacity = vis ? on.toFixed(3) : "0";
+      if (vis) a.el.style.transform = `translate(${((pA.x * 0.5 + 0.5) * window.innerWidth).toFixed(1)}px, ${((-pA.y * 0.5 + 0.5) * window.innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
   const camW = { x: 0, z: 0, h: 0, nx: 0, ny: 1, nz: 0 };
   let sampleReq = null;
   function render() {
@@ -740,7 +796,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     camera.rotation.x = pitchFor() - look.y * 0.012 - (cs.nz / cs.ny) * 0.25;
     camera.rotation.z = -(cs.nx / cs.ny) * 0.2;
     camera.updateMatrixWorld();
-    if (!placed) { placed = true; bottles.update(half, seq?.b); }
+    if (!placed) { placed = true; bottles.update(half, seq?.b); assignLetters(); }
     camera.getWorldDirection(fwd);
     upV.set(0, 1, 0).applyQuaternion(camera.quaternion);
     rightV.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -753,7 +809,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         if (pt < T_.s0 && seq.t >= T_.s0) onSound?.("paper-slide");
       } else if (pt > T_.u0 && seq.t <= T_.u0) onSound?.("cork-close");
     }
+    moveArrivals(dt);
     updateBottles(dt);
+    showArrivals();
     if (seq && !reduceMotion) {
       poseScroll();
       if (seq.dir < 0 && seq.t <= 0) finishSeq();
@@ -798,11 +856,18 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       pick(pool[Math.floor(Math.random() * pool.length)]);
     },
     toggleScene() { return switchTo(NEXT[current] || "day"); },
+    setLetters(list) {
+      letters = list.slice();
+      bottles.list.forEach((b) => { if (!(seq && seq.b === b)) b.userData.letter = null; });
+      assignLetters();
+    },
+    arrive,
     busy,
     setCardHeight(px) { cardFrac = THREE.MathUtils.clamp(px / window.innerHeight, 0.3, 0.95); },
     release,
     dispose() {
       cancelAnimationFrame(raf);
+      [...arrivals].forEach(endArrival);
       if (window.__ocean) delete window.__ocean;
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("click", onClick);
@@ -966,8 +1031,8 @@ function createBottles({ THREE, scene, renderer, track, count }) {
     u.tilt0 = Math.PI / 2 - (0.04 + r(5) * 0.12); u.g.rotation.z = u.tilt0;
     obj.scale.setScalar(1.4 + r(6) * 0.15);
     Object.assign(u, {
-      id: Math.floor(r(9) * 1e6), x: c.x, z: c.z, yaw: c.yaw ?? r(7) * Math.PI * 2,
-      sink: 0, phase: r(11) * 10, hov: 0, fade: instant ? 1 : 0, leaving: false,
+      id: Math.floor(r(9) * 1e6), x: c.x, z: c.z, hx: c.x, hz: c.z, yaw: c.yaw ?? r(7) * Math.PI * 2,
+      sink: 0, phase: r(11) * 10, hov: 0, fade: instant ? 1 : 0, leaving: false, away: false, letter: null, read: false, key: c.key,
     });
     u.nrm.set(0, 1, 0);
     obj.visible = true;
@@ -977,9 +1042,9 @@ function createBottles({ THREE, scene, renderer, track, count }) {
     if (keep && !list.includes(keep)) list.push(keep);
   };
   const HERO = [[-0.36, -0.95, 0.5], [0.42, -1.2, -0.7], [-0.12, -1.55, 1.9]];
-  let first = true;
-  function update(half, keep) {
-    const n = count();
+  const pinned = new Set(), removed = new Set();
+  let first = true, arrivals = 0;
+  function cells(half) {
     const hero = HERO.map(([x, z, yaw], i) => ({ key: `h${i}`, ix: 90 + i, iz: 90, x, z, yaw }));
     const grid = [];
     for (let iz = 0; iz <= 6; iz++) for (let ix = -6; ix <= 5; ix++) {
@@ -991,8 +1056,11 @@ function createBottles({ THREE, scene, renderer, track, count }) {
       grid.push({ key: `${ix},${iz}`, ix, iz, x, z, rank: hash(ix, iz, 14) });
     }
     grid.sort((a, b) => a.rank - b.rank);
-    const chosen = [...hero.filter((h) => Math.abs(Math.atan2(h.x, -h.z)) <= half), ...grid].slice(0, Math.max(n, 3));
-    const want = new Set();
+    return [...hero.filter((h) => Math.abs(Math.atan2(h.x, -h.z)) <= half), ...grid].filter((c) => !removed.has(c.key));
+  }
+  function update(half, keep) {
+    const chosen = cells(half).slice(0, Math.max(count() - pinned.size, 3));
+    const want = new Set(pinned);
     for (const c of chosen) {
       want.add(c.key);
       if (!active.has(c.key)) { const o = free.pop() || makeObj(); assign(o, c, first); active.set(c.key, o); }
@@ -1001,11 +1069,41 @@ function createBottles({ THREE, scene, renderer, track, count }) {
     rebuild(keep);
     first = false;
   }
-  function retire(o) { leaving.delete(o); o.visible = false; free.push(o); rebuild(); }
+  // An empty spot near the front for a newly arrived letter.
+  function findSpot(half) {
+    const homes = list.filter((b) => !b.userData.leaving).map((b) => b.userData);
+    const near = (x, z) => homes.some((u) => Math.hypot(u.hx - x, u.hz - z) < 0.8);
+    const ok = cells(half * 0.75).filter((c) => { const d = Math.hypot(c.x, c.z); return d >= 1.5 && d <= 3.5 && !active.has(c.key) && !near(c.x, c.z); });
+    if (ok.length) { const c = ok[Math.floor(Math.random() * ok.length)]; return { x: c.x, z: c.z }; }
+    for (let i = 0; i < 40; i++) {
+      const a = (Math.random() - 0.5) * half, d = 1.6 + Math.random() * 2;
+      const x = Math.sin(a) * d, z = -Math.cos(a) * d;
+      if (!near(x, z) || i === 39) return { x, z };
+    }
+    return { x: 0, z: -2 };
+  }
+  // Let one old bottle drift away (prefer already-read, farthest first).
+  function dropOne(skip) {
+    const cand = [...active.entries()].filter(([, o]) => !skip.includes(o));
+    if (!cand.length) return;
+    const score = ([, o]) => (o.userData.read || o.userData.letter?.read ? 100 : 0) + Math.hypot(o.userData.hx, o.userData.hz);
+    const [key, o] = cand.sort((a, b) => score(b) - score(a))[0];
+    active.delete(key); pinned.delete(key);
+    if (!key.startsWith("a")) removed.add(key);
+    Object.assign(o.userData, { leaving: true, away: true });
+    leaving.add(o); rebuild();
+  }
+  function pin(spot) {
+    const key = `a${arrivals++}`, o = free.pop() || makeObj();
+    assign(o, { key, ix: 300 + arrivals, iz: 300, x: spot.x, z: spot.z }, false);
+    active.set(key, o); pinned.add(key); rebuild();
+    return o;
+  }
+  function retire(o) { leaving.delete(o); o.visible = false; o.userData.letter = null; free.push(o); rebuild(); }
   function tint(glass, cork, paper) {
     tintC.glass.copy(glass).convertSRGBToLinear(); tintC.cork.copy(cork).convertSRGBToLinear();
     tintC.paper.copy(paper).convertSRGBToLinear(); tintC.end.copy(tintC.paper).multiplyScalar(0.78);
     pool.forEach(paint);
   }
-  return { list, update, retire, tint, ENV, BK, glass: { o: 0.27, env: ENV } };
+  return { list, update, retire, tint, findSpot, dropOne, pin, ENV, BK, glass: { o: 0.27, env: ENV } };
 }

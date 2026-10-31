@@ -166,6 +166,8 @@
   color: #FBF6EE; background: rgba(20,28,38,0.38); border: 1px solid rgba(251,246,238,0.28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   opacity: 0; transition: opacity .2s ease; white-space: nowrap; }
 .ho-tip.on { opacity: 1; }
+.ho-arrive { position: fixed; left: 0; top: 0; z-index: 54; pointer-events: none; opacity: 0; white-space: nowrap; font-family: var(--font-hand, "Nothing You Could Do", cursive);
+  font-size: 1.05rem; color: #FFF6E6; text-shadow: 0 0 12px rgba(255,214,170,0.75), 0 1px 2px rgba(10,20,30,0.45); will-change: transform, opacity; }
 .ho-backdrop { position: fixed; inset: 0; z-index: 45; background: rgba(4,8,14,0.4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; }
 .ho-letter { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; pointer-events: none; }
 .ho-letter article { position: relative; pointer-events: auto; opacity: 0; width: min(560px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto;

@@ -136,13 +136,34 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
 
   useEffect(() => {
     if (mode === "ambient") return;
-    let live = true;
-    http.get("/letters/ocean", { params: { limit: 120, category: (mode === "explore" && category) || undefined } }).then(({ data }) => {
+    let live = true, since = null, timer = 0;
+    const cat = (mode === "explore" && category) || undefined;
+    http.get("/letters/ocean", { params: { limit: 120, category: cat } }).then(({ data }) => {
       if (!live) return;
       if (category && !data.length) { emptyRef.current?.(category); return; }
       lettersRef.current = data;
+      oceanRef.current?.setLetters(data);
+      since = data.reduce((m, d) => (d.created_at > m ? d.created_at : m), "2000-01-01T00:00:00+00:00");
+      return http.get("/letters/ocean/new", { params: { since, category: cat } }).then((r) => { if (live) since = r.data.now; });
     }).catch(() => {});
-    return () => { live = false; };
+    const poll = async () => {
+      if (!live || !since || document.hidden) return;
+      try {
+        const { data } = await http.get("/letters/ocean/new", { params: { since, category: cat } });
+        if (!live) return;
+        since = data.now;
+        const fresh = data.letters.filter((l) => !lettersRef.current.some((x) => x.id === l.id)).reverse();
+        fresh.forEach((l, i) => setTimeout(() => {
+          if (!live) return;
+          lettersRef.current = [l, ...lettersRef.current];
+          oceanRef.current?.arrive(l);
+        }, i * 2500));
+      } catch { /* try again next tick */ }
+    };
+    timer = setInterval(poll, 30000);
+    const onVis = () => { if (!document.hidden) poll(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVis); };
   }, [mode, category]);
   useEffect(() => () => { delete document.body.dataset.reading; }, []);
   useEffect(() => {
@@ -163,8 +184,8 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
         quality: useStore.getState().prefs.quality, startLight: reduce || !!useStore.getState().prefs.reducedMotion,
         canPick: () => !!pending.current || lettersRef.current.length > 0,
-        onPick: (id) => {
-          const L = lettersRef.current, ref = pending.current || (L.length ? L[id % L.length] : null);
+        onPick: (letter, id) => {
+          const L = lettersRef.current, ref = pending.current || letter || (L.length ? L[id % L.length] : null);
           pending.current = null;
           document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true);
           setPicked(ref?.content ? ref : null);
@@ -181,6 +202,8 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         onSwell: (k) => sound.swell(k),
       });
       oceanRef.current = o;
+      if (lettersRef.current.length) o.setLetters(lettersRef.current);
+      if (/[?&]debug=1/.test(window.location.search)) window.__oceanApi = o;
       o.switchTo(useStore.getState().period || "day");
       if (pending.current) setTimeout(() => oceanRef.current?.pickNear(), 1200);
     }).catch(() => alive && setFailed(true));

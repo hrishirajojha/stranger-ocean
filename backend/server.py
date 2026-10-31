@@ -134,6 +134,7 @@ async def delete_me(user=Depends(current_user)):
     uid = user["id"]
     await db.letters.delete_many({"author_id": uid})
     await db.saved.delete_many({"user_id": uid})
+    await db.reads.delete_many({"user_id": uid})
     await db.reactions.delete_many({"user_id": uid})
     await db.notifications.delete_many({"user_id": uid})
     await db.blocks.delete_many({"$or": [{"blocker_id": uid}, {"blocked_id": uid}]})
@@ -205,12 +206,40 @@ async def categories():
     return CATEGORIES
 
 
+OCEAN_FIELDS = {"_id": 0, "id": 1, "category": 1, "created_at": 1}
+
+
 @api.get("/letters/ocean")
 async def ocean_letters(limit: int = 60, category: Optional[str] = None, user=Depends(current_user)):
+    """The 10 newest eligible letters, then a random sample; unread letters before ones this stranger has opened."""
+    limit = max(1, min(limit, 120))
     f = await eligible_filter(user["id"], category)
-    docs = await db.letters.aggregate([{"$match": f}, {"$sample": {"size": min(limit, 120)}},
-                                       {"$project": {"_id": 0, "id": 1, "category": 1}}]).to_list(120)
+    read = await db.reads.distinct("letter_id", {"user_id": user["id"]})
+    unread_f = {**f, "id": {"$nin": f["id"]["$nin"] + read}}
+    recent = await db.letters.find(unread_f, OCEAN_FIELDS).sort("created_at", -1).limit(min(10, limit)).to_list(10)
+    taken = [d["id"] for d in recent]
+    rest = await db.letters.aggregate([{"$match": {**unread_f, "id": {"$nin": unread_f["id"]["$nin"] + taken}}},
+                                       {"$sample": {"size": limit - len(recent)}}, {"$project": OCEAN_FIELDS}]).to_list(120)
+    docs = [{**d, "read": False} for d in recent + rest]
+    if len(docs) < limit and read:
+        old = await db.letters.aggregate([{"$match": {**f, "id": {"$in": read, "$nin": f["id"]["$nin"]}}},
+                                          {"$sample": {"size": limit - len(docs)}}, {"$project": OCEAN_FIELDS}]).to_list(120)
+        docs += [{**d, "read": True} for d in old]
     return docs
+
+
+@api.get("/letters/ocean/new")
+async def ocean_new_letters(since: str, category: Optional[str] = None, user=Depends(current_user)):
+    try:
+        since_dt = datetime.fromisoformat(since.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(422, "Invalid 'since' time")
+    if since_dt.tzinfo is None:
+        since_dt = since_dt.replace(tzinfo=timezone.utc)
+    f = await eligible_filter(user["id"], category)
+    f["created_at"] = {"$gt": since_dt.astimezone(timezone.utc).isoformat()}
+    docs = await db.letters.find(f, OCEAN_FIELDS).sort("created_at", -1).limit(5).to_list(5)
+    return {"letters": [{**d, "read": False} for d in docs], "now": now_iso()}
 
 
 @api.get("/letters/random")
@@ -242,6 +271,10 @@ async def get_letter(letter_id: str, user=Depends(current_user)):
         raise HTTPException(404, "This bottle has drifted away.")
     if doc["author_id"] != user["id"] and doc["author_id"] in await blocked_ids(user["id"]):
         raise HTTPException(404, "This bottle has drifted away.")
+    if doc["author_id"] != user["id"]:
+        r = await db.reads.update_one({"user_id": user["id"], "letter_id": letter_id}, {"$setOnInsert": {"created_at": now_iso()}}, upsert=True)
+        if r.upserted_id:
+            await db.letters.update_one({"id": letter_id}, {"$inc": {"read_count": 1}})
     return await letter_out(doc, user["id"])
 
 
@@ -717,6 +750,8 @@ async def startup():
     await db.rate_hits.create_index("exp", expireAfterSeconds=0)
     await db.letters.create_index("id", unique=True)
     await db.letters.create_index([("status", 1), ("category", 1)])
+    await db.letters.create_index("created_at")
+    await db.reads.create_index([("user_id", 1), ("letter_id", 1)], unique=True)
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
     await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
     await seed_demo(db)
