@@ -27,6 +27,14 @@ export default function About() {
         <Link to="/ocean" data-testid="about-explore-button" className="btn-peach px-7 py-3.5 text-sm text-center">Explore the Ocean</Link>
         <Link to="/safety" data-testid="about-safety-link" className="btn-ghost px-7 py-3.5 text-sm text-center">Safety & privacy</Link>
       </div>
+      <section className="mt-12 text-sm text-[#9CB8C5]" data-testid="about-model-credits">
+        <h3 className="font-head text-xl text-[#F8F5EF] mb-2">Sea creature models</h3>
+        <ul className="space-y-1">
+          {[["Bottlenose dolphin", "dolphin"], ["Green sea turtle", "sea-turtle"], ["Jellyfish", "jellyfish"]].map(([n, s]) => (
+            <li key={s} data-testid={`credit-${s}`}>{n}: Grab3D (<a className="underline" href={`https://grab3d.com/models/animals/${s}/`} target="_blank" rel="noreferrer">source</a>), CC0 1.0 public domain</li>
+          ))}
+        </ul>
+      </section>
     </Page>
   );
 }

@@ -121,6 +121,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   const canvasRef = useRef(), tipRef = useRef(), oceanRef = useRef();
   const period = useStore((s) => s.period);
   const quality = useStore((s) => s.prefs.quality);
+  const sparkle = useStore((s) => s.prefs.waterSparkle);
   const meKey = useStore((s) => s.me?.stranger_id || null);
   const meRef = useRef(meKey); meRef.current = meKey;
   const failRef = useRef(false);
@@ -207,7 +208,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
       if (!alive) return;
       const o = createHomeOcean({
         THREE, canvas: canvasRef.current, tipEl: tipRef.current, reduceMotion: reduce, mode: modeRef.current,
-        quality: useStore.getState().prefs.quality, startLight: reduce || !!useStore.getState().prefs.reducedMotion,
+        quality: useStore.getState().prefs.quality, sparkle: useStore.getState().prefs.waterSparkle, startLight: reduce || !!useStore.getState().prefs.reducedMotion,
         canPick: () => !!pending.current || !!meRef.current,
         onPick: (letter, id) => {
           const L = lettersRef.current, ref = pending.current || letter || (L.length ? L[id % L.length] : null);
@@ -272,6 +273,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
 
   useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
   useEffect(() => { oceanRef.current?.setQuality(quality); }, [quality]);
+  useEffect(() => { oceanRef.current?.setSparkle(sparkle); }, [sparkle]);
 
   if (failed) return <FallbackOcean />;
   return (

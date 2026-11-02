@@ -208,6 +208,12 @@ function Environment() {
           <Opt k="quality" v="light" label="Light" testid="quality-light" />
         </div>
       </Card>
+      <Card title="Water sparkle" desc="Tiny glints of sunlight in the band of water below the sun.">
+        <div className="flex flex-wrap gap-2" data-testid="settings-sparkle-select">
+          <Opt k="waterSparkle" v="subtle" label="Subtle" testid="sparkle-subtle" />
+          <Opt k="waterSparkle" v="off" label="Off" testid="sparkle-off" />
+        </div>
+      </Card>
       <Card title="Motion">
         <label className="flex items-center justify-between gap-6">
           <span className="text-[15px]">Reduce motion<span className="block text-xs text-[#9CB8C5] mt-1">Calmer waves, shorter camera movements and simpler transitions.</span></span>

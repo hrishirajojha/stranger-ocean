@@ -1,7 +1,7 @@
 import { createCreatures } from "./creatures";
 // Half-submerged lens (three r147 global): one camera, above pass + underwater pass, joined by a living waterline.
 // All scene shaders output linear radiance; ACES, exposure and sRGB happen once, in the composite.
-export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight = false, quality = "auto", mode: mode0 = "home", canPick, onPick, onSound, onProgress, onClosed, onScene, onSwell, onStage, instant }) {
+export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight = false, quality = "auto", sparkle = "subtle", mode: mode0 = "home", canPick, onPick, onSound, onProgress, onClosed, onScene, onSwell, onStage, instant }) {
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
   const SPEED = reduceMotion ? 0.35 : 1.0;
   const disposables = [];
@@ -219,10 +219,12 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         col = mix(cDeep, col, smoothstep(0.03, 0.16, g) * (0.75 + 0.25 * big));
         float sss = crest * smoothstep(-0.1, 0.35, toSun) * smoothstep(0.02, 0.12, g);
         col = mix(col, mix(cTeal, cGreen, big2), clamp(sss * 0.55, 0.0, 0.6));
-        col = mix(col, cRefl, (1.0 - smoothstep(0.0, 0.07, gr)) * (0.18 + 0.22 * big) * (1.0 - smoothstep(0.02, 0.12, g0) * 0.6));
-        col = mix(col, cHor, 1.0 - smoothstep(0.0, 0.02, g0));
+        float brk = smoothstep(0.55, 0.85, vnoise(vec2(vWorld.x * 0.9 + dn.x * 3.0, vWorld.z * 4.5 + dn.y * 6.0) + rippleTime * 0.03));
+        col = mix(col, cRefl, (1.0 - smoothstep(0.0, 0.05, gr)) * 0.22 * brk * smoothstep(4.0, 30.0, dist) * (1.0 - smoothstep(0.02, 0.12, g0) * 0.7));
+        col = mix(col, cHor, (1.0 - smoothstep(0.0, 0.02, g0)) * 0.85);
         float sr = max(dot(R, sunDir), 0.0);
-        float path = pow(sr, 28.0) * smoothstep(-0.2, 0.0, sunDir.y);
+        float path = pow(sr, mix(90.0, 30.0, clamp(pathAmt, 0.0, 1.0))) * smoothstep(-0.2, 0.0, sunDir.y);
+        path *= 0.25 + 0.75 * smoothstep(0.4, 0.8, vnoise(vec2(vWorld.x * 0.7, vWorld.z * 5.0) + dn * 5.0 + vec2(0.0, rippleTime * 0.05)));
         col = mix(col, cPath, clamp(path * pathAmt, 0.0, 1.0));
         // slow drifting patches: one area a little more teal, another a little more blue
         float pt = vnoise(vWorld.xz * 0.011 + vec2(time * 0.0023, -time * 0.0017)) * 2.0 - 1.0;
@@ -232,7 +234,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         // glossy silk sheen on the faces that look toward the sun
         float sheen = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.0) * 0.6, R.z)), normalize(vec3(sunDir.x, sunDir.y * 0.6, sunDir.z))), 0.0), 22.0)
                     * smoothstep(-0.15, 0.35, toSun) * smoothstep(0.25, 0.8, hN) * (1.0 - smoothstep(40.0, 360.0, dist));
-        col += cSheen * sheen * sheenAmt;
+        col += cSheen * sheen * sheenAmt * 0.5;
         if (glitter > 0.0) {
           float stretch = mix(2.2, 3.2, smoothstep(5.0, 120.0, dist));
           vec2 q = vec2(vWorld.x / stretch, vWorld.z);
@@ -248,11 +250,14 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         if (foamAmt > 0.001) {
           float hn = vH / (0.42 * max(waveScale, 0.2)) + (vnoise(vWorld.xz * 0.45 + vec2(time * 0.05, -time * 0.08)) - 0.5) * 0.9;
           float streak = vnoise(vec2(vWorld.x * 1.6, vWorld.z * 0.7) + vec2(0.0, -time * 0.35)) * vnoise(vWorld.xz * 3.1 - vec2(time * 0.1, 0.0));
-          float foam = smoothstep(0.62, 0.95, hn) * smoothstep(0.12, 0.42, streak) * foamAmt * (1.0 - smoothstep(12.0, 110.0, dist));
-          col = mix(col, mix(cHor, cFoam, 0.7), clamp(foam * 1.6, 0.0, 0.85));
+          float foam = smoothstep(0.86, 0.97, hn) * smoothstep(0.3, 0.45, streak) * foamAmt * (1.0 - smoothstep(10.0, 60.0, dist));
+          col = mix(col, cFoam, clamp(foam * 1.8, 0.0, 0.8));
         }
+        #ifdef USE_FOG
+          float fogF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+          col = mix(col, cHor * 1.08, fogF);
+        #endif
         gl_FragColor = vec4(col, 1.0);
-        #include <fog_fragment>
       }`,
   });
   const water = new THREE.Mesh(waterGeo, waterMat);
@@ -343,9 +348,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         vec3 bl = vec3(0.0);
         for (int i = 0; i < 12; i++) {
           float a = float(i) * 2.39996, r = 1.5 + float(i) * 0.42;
-          bl += max(texture2D(tAbove, uv + vec2(cos(a) / aspect, sin(a)) * px * r).rgb - 4.0, 0.0) * (1.0 - float(i) / 13.0);
+          bl += max(texture2D(tAbove, uv + vec2(cos(a) / aspect, sin(a)) * px * r).rgb - 7.0, 0.0) * (1.0 - float(i) / 13.0);
         }
-        above += min(bl * 0.03, vec3(1.2)) * cHalo;
+        above += min(bl * 0.018, vec3(0.8)) * cHalo;
         if (starAmt > 0.0) {
           vec3 st = vec3(0.0);
           for (int i = 1; i <= 5; i++) {
@@ -457,7 +462,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     day: { elev: 14, az: window.innerWidth / window.innerHeight > 1.2 ? 166 : 172, gH: 0.06,
       skyTop: T(0x2f78b0), skyMid: T(0x62a9d3), skyGlow: T(0x98c7e0), skyHor: T(0xcfe6ee), sun: T(0xfff6e2), discR: 0.026, glowI: 0.25,
       seaHor: T(0x5d9cc0), seaMid: T(0x2e74a4), seaNear: T(0x124f7c),
-      wTrough: T(0x0a2433), wFace: T(0x40637a), wDeep: T(0x1a5f9e), wTeal: T(0x1b8a8f), wGreen: T(0x2e9e8a), wRefl: T(0x7cc3e6), wGlint: T(0xfff6e2).multiplyScalar(10), wSheen: T(0xd8cba8).multiplyScalar(0.8), sheenAmt: 0.3, halo: new THREE.Color(1, 0.98, 0.94), duskK: 0, path: T(0xffffff), pathAmt: 0.05, glitter: 1,
+      wTrough: T(0x0a2433), wFace: T(0x40637a), wDeep: T(0x1a5f9e), wTeal: T(0x1b8a8f), wGreen: T(0x2e9e8a), wRefl: T(0x7cc3e6), wGlint: T(0xfff6e2).multiplyScalar(10), wSheen: T(0xd8cba8).multiplyScalar(0.8), sheenAmt: 0.3, halo: new THREE.Color(1, 0.98, 0.94), duskK: 0, path: T(0xffffff), pathAmt: 0.03, glitter: 1,
       hl: C(0xe9f7fb), uTop: T(0x3aa6c6), uMid: T(0x1a7aa3), uBot: T(0x0a3a5c), uFogD: 0.3, shaft: T(0xa6e3f2), shaftAmt: 0.06, caus: 1,
       glass: C(0xd9eef0), cork: C(0xb07a4a), paper: C(0xe9dcbf),
       lightC: C(0xfff6e2), lightI: 1.0, hemiC: C(0xcfe6ee), hemiG: C(0x124f7c), hemiI: 1.1,
@@ -892,7 +897,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   }
 
   // ---------- Sparkles: HDR points where ripple facets mirror the sun (bloomed + star rays in composite) ----------
-  const SPK = isMobile ? 250 : 600;
+  const SPK = isMobile ? 80 : 200;
   const spkGeo = new THREE.BufferGeometry();
   const spkPos = new Float32Array(SPK * 3), spkB = new Float32Array(SPK), spkS = new Float32Array(SPK);
   spkGeo.setAttribute("position", new THREE.BufferAttribute(spkPos, 3));
@@ -902,13 +907,11 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     uniforms: { cGl: { value: new THREE.Color() }, pxs: { value: 1 }, amt: { value: 1 } },
     vertexShader: `attribute float aB, aS; uniform float pxs; varying float vB;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vB = aB;
-        gl_PointSize = aB > 0.002 ? clamp(aS * pxs / -mv.z, 7.0, 42.0) * (0.6 + 0.4 * aB) : 0.0;
+        gl_PointSize = aB > 0.002 ? clamp(aS * pxs / -mv.z, 1.5, 3.5) : 0.0;
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 cGl; uniform float amt; varying float vB;
       void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);
-        float core = exp(-r * r * 40.0), halo = exp(-r * r * 6.0) * 0.18;
-        float rays = (exp(-abs(p.x) * 26.0) + exp(-abs(p.y) * 26.0)) * (1.0 - smoothstep(0.2, 1.0, r)) * 0.55;
-        float k = (core * 2.2 + halo + rays) * vB * amt; if (k < 0.002) discard;
+        float k = (1.0 - smoothstep(0.3, 1.0, r)) * vB * amt; if (k < 0.002) discard;
         gl_FragColor = vec4(cGl * k, 1.0); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   });
@@ -926,15 +929,16 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     const l = Math.hypot(sun.x, sun.z) || 1, dx = sun.x / l, dz = sun.z / l;
     let best = Infinity;
     for (let k = 0; k < 6; k++) {
-      const d = 1.2 + 34 * Math.pow(Math.random(), 1.6), lat = (Math.random() * 2 - 1) * (0.5 + d * (0.2 + 0.12 * duskK));
+      const d = 1.2 + 34 * Math.pow(Math.random(), 1.6), lat = (Math.random() * 2 - 1) * (0.25 + d * (0.06 + 0.03 * duskK));
       const x = camera.position.x + dx * d - dz * lat, z = camera.position.z + dz * d + dx * lat;
       const tx = (Math.random() * 2 - 1) * 0.25, tz = (Math.random() * 2 - 1) * 0.25, tl = facetTilt(x, z, tx, tz);
       if (tl < best) { best = tl; p.x = x; p.z = z; p.tx = tx; p.tz = tz; }
     }
-    p.life = (0.15 + Math.random() * 0.45) * (reduceMotion ? 3 : 1); p.age = 0; p.s = 0.5 + Math.random();
+    p.life = (0.6 + Math.random() * 0.6) * (reduceMotion ? 2 : 1); p.age = 0; p.s = 0.5 + Math.random();
   }
-  let spkInit = false;
+  let spkInit = false, sparkleOn = sparkle !== "off";
   function stepSparkles(dt) {
+    sparkles.visible = sparkleOn; if (!sparkleOn) return;
     if (!spkInit) { spkInit = true; spk.forEach((p) => { spawnSpark(p); p.age = Math.random() * p.life; }); }
     const maxT = 0.34 + 0.1 * duskK, storm = Math.min(1, wx.dark + 0.35 * lf.dark);
     const n = Math.round(SPK * (level >= LIGHT ? 0.6 : 1));
@@ -943,14 +947,14 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       const p = spk[i];
       p.age += dt; if (p.age >= p.life) spawnSpark(p);
       const tilt = facetTilt(p.x, p.z, p.tx, p.tz), x = p.x + spkW.x, y = spkW.h + 0.01, z = p.z + spkW.z;
-      const m = Math.max(0, 1 - tilt / maxT), env = Math.sin(Math.PI * Math.min(1, p.age / p.life));
+      const m = Math.max(0, 1 - tilt / maxT), ph = Math.min(1, p.age / p.life), env = ph * (1 - ph) * 4;
       spkPos[i * 3] = x; spkPos[i * 3 + 1] = y; spkPos[i * 3 + 2] = z;
-      spkB[i] = m * Math.sqrt(m) * env; spkS[i] = p.s;
+      spkB[i] = Math.min(1, m * 1.6) * env; spkS[i] = p.s;
     }
     spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.aB.needsUpdate = true; spkGeo.attributes.aS.needsUpdate = true;
-    { const g = waterMat.uniforms.cGlint.value, m = Math.max(g.r, g.g, g.b); spkMat.uniforms.cGl.value.setRGB(m, m, m).lerp(g, 0.35).multiplyScalar(0.55); }
-    spkMat.uniforms.pxs.value = 24 * renderer.getPixelRatio() * (window.innerHeight / 800);
-    spkMat.uniforms.amt.value = glitterAmt * (1 - 0.85 * storm) * (1 + 0.5 * lf.glit) * Math.min(1.3, 1.1 + sun.y * 1.0) * (1 + 0.4 * duskK);
+    { const g = waterMat.uniforms.cGlint.value, m = Math.max(g.r, g.g, g.b); spkMat.uniforms.cGl.value.setRGB(m, m, m).lerp(g, 0.35).multiplyScalar(0.07); }
+    spkMat.uniforms.pxs.value = 6 * renderer.getPixelRatio();
+    spkMat.uniforms.amt.value = (sparkleOn ? 1 : 0) * glitterAmt * (1 - 0.85 * storm) * (1 + 0.5 * lf.glit) * Math.min(1.3, 1.1 + sun.y * 1.0) * (1 + 0.4 * duskK);
   }
 
   const aboveOnly = [skyDome, overlay, water, sunGlow, sparkles];
@@ -1100,7 +1104,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     stepDrips(dt);
     moveArrivals(dt);
     updateBottles(dt);
-    creatures.update(Math.min(rawDt, 0.25), t, { dusk: current === "dusk", storm: wx.dark, busy: !!seq });
+    creatures.update(Math.min(rawDt, 0.25), t, { dusk: current === "dusk", storm: wx.dark, busy: !!seq, light: level >= LIGHT });
     showArrivals();
     if (seq && !reduceMotion) {
       poseScroll();
@@ -1137,7 +1141,8 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     switchTo,
     setMood,
     moodInfo: () => ({ mood: moodName, k: wxK, ...wx }),
-    creature: (k) => creatures.force(k),
+    creature: (k, o) => creatures.force(k, o),
+    creatureFreeze: (v) => creatures.freeze(v),
     skip,
     advance,
     // Screen position (px) of the middle of the rolled scroll, where the twine is tied.
@@ -1152,6 +1157,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     lookInfo: () => ({ look: seaLook, k: lookK, deep: "#" + lookDeep.clone().convertLinearToSRGB().getHexString() }),
     letterFx: () => ({ ...lf, rings: rings.length }),
     setMode(m) { mode = m; },
+    setSparkle(v) { sparkleOn = v !== "off"; },
     setQuality(m) {
       const nm = m === "low" ? "light" : m;
       if (nm === qMode) return;

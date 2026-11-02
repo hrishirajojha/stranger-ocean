@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const DEFAULT_PREFS = {
-  env: "auto", quality: "auto", reducedMotion: !!reduce,
+  env: "auto", quality: "auto", waterSparkle: "subtle", reducedMotion: !!reduce,
   soundOn: !reduce, volume: 1, ambientOn: true, effectsOn: true, musicOn: true, seaMood: "changing", instantOpen: false, moodFollow: true,
 };
 
