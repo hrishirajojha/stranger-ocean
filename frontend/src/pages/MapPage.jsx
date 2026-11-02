@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { Stamp } from "@/components/Stamp";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useStamps, stampTotals } from "@/lib/stampBook";
-import { Globe, Minus, Plus } from "lucide-react";
+import { Download, Globe, Minus, Plus, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { makeStampCard, shareStampCard } from "@/lib/stampCard";
 import { alpha2FromNumeric, countryName, stampFor, stampTilt } from "@/lib/stamps";
 
 const W = 960, H = 500;
@@ -140,7 +142,7 @@ function WorldMap({ book, onCountry }) {
   const sw = (n) => n / v.k;
   return (
     <div ref={frameRef} className="map-frame relative" data-testid="stamp-map">
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerMove={hover} onPointerLeave={hideTip} onPointerUp={up} role="img" aria-label="World map of the stamps you've collected">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerMove={hover} onPointerLeave={(e) => e.pointerType === "mouse" && hideTip()} onPointerUp={up} role="img" aria-label="World map of the stamps you've collected">
         <defs>
           <filter id="mapGrain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="5" /><feColorMatrix values="0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0 0.2 0 0 0 -1.2 0.5" /></filter>
         </defs>
@@ -200,13 +202,41 @@ function Album({ book, onOpen, glow }) {
   );
 }
 
+function StampCard({ b, stampRef }) {
+  const [card, setCard] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => () => card && URL.revokeObjectURL(card.url), [card]);
+  const make = async () => {
+    setBusy(true);
+    try { const blob = await makeStampCard({ svg: stampRef.current.querySelector("svg"), entry: b }); setCard({ blob, url: URL.createObjectURL(blob) }); }
+    catch { toast.error("Couldn't make the postcard. Please try again."); }
+    setBusy(false);
+  };
+  const send = async () => { const r = await shareStampCard(card.blob, b); if (r === "downloaded") toast.success("Postcard saved — send it to a friend"); };
+  if (!card) return (
+    <button type="button" className="ho-btn ho-btn-fill mx-auto" onClick={make} disabled={busy} data-testid="stamp-make-card">
+      <Share2 className="w-4 h-4" />{busy ? "Making your postcard…" : "Send as a postcard"}
+    </button>
+  );
+  return (
+    <div className="stamp-card" data-testid="stamp-card">
+      <img src={card.url} alt={`Postcard with the ${countryName(b.country)} stamp`} data-testid="stamp-card-preview" />
+      <div className="flex justify-center gap-2">
+        <button type="button" className="ho-btn ho-btn-fill" onClick={send} data-testid="stamp-card-share"><Share2 className="w-4 h-4" />Share</button>
+        <a className="ho-btn ho-btn-line" href={card.url} download={`stamp-${b.country.toLowerCase()}.png`} data-testid="stamp-card-download"><Download className="w-4 h-4" />Download</a>
+      </div>
+    </div>
+  );
+}
+
 function StampDetail({ b, onClose }) {
+  const stampRef = useRef(null);
   return (
     <Dialog open={!!b} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="stamp-detail" data-testid="stamp-detail">
         {b && (
           <>
-            <div className="w-40 mx-auto"><Stamp code={b.country} tilt={-2} /></div>
+            <div className="w-40 mx-auto" ref={stampRef}><Stamp code={b.country} tilt={-2} /></div>
             <DialogTitle className="font-head text-2xl text-center text-[#2f2a24]">{b.country === "SEA" ? "At Sea" : countryName(b.country)}</DialogTitle>
             <DialogDescription className="text-center text-[#5a4f45]">First collected {fmtDate(b.first_collected)} · {plural(b.count, "stamp")}</DialogDescription>
             <ul className="stamp-letters" data-testid="stamp-detail-letters">
@@ -214,6 +244,7 @@ function StampDetail({ b, onClose }) {
                 <li key={l.id}><Link to={`/letter/${l.id}`} onClick={onClose} data-testid={`stamp-letter-${l.id}`}>{l.title ? <b>{l.title} — </b> : null}{l.first_line}</Link></li>
               ))}
             </ul>
+            <StampCard key={b.country} b={b} stampRef={stampRef} />
           </>
         )}
       </DialogContent>

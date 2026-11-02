@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { STAMP_PAPER as P, stampFor, numericId, stampTilt } from "@/lib/stamps";
+import { MOTIFS, wave, line, rays } from "@/components/stampMotifs";
 
 const load = (file) => Promise.all([file, import("topojson-client"), import("d3-geo")])
   .then(([w, topo, geo]) => ({ fc: topo.feature(w.default || w, (w.default || w).objects.countries), geo }));
@@ -26,14 +27,6 @@ function useShape(code, on) {
   }, [code, on]);
   return d;
 }
-
-const wave = (x, y, n, a = 2) => `M${x} ${y} q3 -${a} 6 0` + " t6 0".repeat(n);
-const line = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
-const rays = (cx, cy, r0, r1, from, to, step) => {
-  let d = "";
-  for (let a = from; a <= to; a += step) { const s = Math.sin((a * Math.PI) / 180), c = Math.cos((a * Math.PI) / 180); d += `M${(cx + r0 * s).toFixed(2)} ${(cy - r0 * c).toFixed(2)} L${(cx + r1 * s).toFixed(2)} ${(cy - r1 * c).toFixed(2)} `; }
-  return d;
-};
 
 // Engraved motifs: fine line work in one ink; hatching (h light, d dense, s horizontal) for shade, paper for light.
 function Motif({ s, f, shape }) {
@@ -97,7 +90,7 @@ function Motif({ s, f, shape }) {
         <g transform="translate(80 80)"><circle r="4.2" {...line} strokeWidth="0.35" /><path d="M0 -6 L1 0 L0 6 L-1 0 Z M-6 0 L0 0.9 L6 0 L0 -0.9 Z" fill={d} strokeWidth="0.3" /></g>
       </g>
     ) : <SunOverSea f={f} />;
-    default: return <SunOverSea f={f} />;
+    default: return MOTIFS[s.motif] ? MOTIFS[s.motif]({ f, s }) : <SunOverSea f={f} />;
   }
 }
 const SunOverSea = ({ f }) => (

@@ -465,4 +465,7 @@ body[data-reading="true"] .sun-hint { display: none; }
 .stamp-letters { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .stamp-letters a { display: block; font-family: "Courier Prime", monospace; font-size: 14px; color: #3b3026; padding: 8px 10px; border-radius: 4px; background: #fbf7ee; border: 1px solid #e0d3b8; transition: background-color .2s; }
 .stamp-letters a:hover { background: #fff; }
+.stamp-detail { max-height: 92dvh; overflow-y: auto; }
+.stamp-card { display: flex; flex-direction: column; gap: 12px; animation: hintIn .4s ease-out both; }
+.stamp-card img { width: 100%; border-radius: 4px; box-shadow: 0 6px 18px rgba(60,40,20,0.2); }
 @media (max-width: 640px) { .map-sheet { padding: 16px 12px 22px; } .map-progress { font-size: 24px; } .album-grid { grid-template-columns: repeat(3, 1fr); gap: 24px 10px; } .album-slot { width: 84px; } }
