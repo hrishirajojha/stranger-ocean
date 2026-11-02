@@ -21,19 +21,32 @@ const addLocal = (book, letter, at) => {
 
 export const useStamps = create((set, get) => ({
   book: [],
+  seenAt: null,
   loaded: false,
   owner: null,
   hydrate() {
     const s = sid();
     if (get().owner === s && get().loaded) return;
-    set({ book: read(key(s), []), owner: s, loaded: true });
+    set({ book: read(key(s), []), seenAt: read(`${key(s)}_seen`, null), owner: s, loaded: true });
+  },
+  setSeen(at) {
+    const cur = get().seenAt;
+    if (cur && at && new Date(cur) >= new Date(at)) return;
+    if (!at && cur) return;
+    set({ seenAt: at }); localStorage.setItem(`${key(get().owner)}_seen`, JSON.stringify(at));
+  },
+  async markSeen() {
+    get().hydrate();
+    get().setSeen(new Date().toISOString());
+    try { const { data } = await http.post("/stamps/seen"); get().setSeen(data.seen_at); } catch { /* retried on next visit */ }
   },
   save(book) { set({ book }); localStorage.setItem(key(get().owner), JSON.stringify(book)); },
   async sync() {
     get().hydrate();
     await get().flush();
     try {
-      const { data } = await http.get("/stamps");
+      const [{ data }, seen] = await Promise.all([http.get("/stamps"), http.get("/stamps/seen")]);
+      get().setSeen(seen.data.seen_at);
       const pending = read(qkey(get().owner), []);
       get().save(pending.reduce((b, p) => addLocal(b, p.letter, p.at), data));
     } catch { /* offline: keep the cache */ }
@@ -67,6 +80,10 @@ export const useStamps = create((set, get) => ({
   },
 }));
 
+export const newStampCount = (book, seenAt) => {
+  const t = seenAt ? new Date(seenAt).getTime() : -Infinity;
+  return book.reduce((n, b) => n + b.letters.filter((l) => new Date(l.collected_at).getTime() > t).length, 0);
+};
 export const stampTotals = (book) => ({ stamps: book.reduce((s, b) => s + b.count, 0), countries: book.filter((b) => b.country !== "SEA").length });
 
 if (typeof window !== "undefined") window.addEventListener("online", () => useStamps.getState().sync());

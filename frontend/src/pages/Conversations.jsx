@@ -59,7 +59,7 @@ export default function Conversations() {
   const shown = tab === "requests" ? requests : others;
 
   return (
-    <main data-testid="conversations-page" className="px-4 sm:px-8 pt-20 md:pt-28 pb-24 md:pb-10 max-w-6xl mx-auto">
+    <main data-testid="conversations-page" className="px-4 sm:px-8 page-top pb-24 md:pb-10 max-w-6xl mx-auto">
       <div className="grid md:grid-cols-[340px_1fr] gap-5 md:h-[calc(100dvh-150px)]">
         <section className={`${id ? "hidden md:flex" : "flex"} flex-col min-h-0`}>
           <h1 className="font-head text-4xl sm:text-5xl mb-5 fade-up">Letters</h1>

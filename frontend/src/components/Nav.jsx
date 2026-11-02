@@ -1,13 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LayoutGroup, motion } from "framer-motion";
 import { Bell, Info, Settings, Shield, SlidersHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
 import { Logo, WaveMark } from "./Logo";
-import { useStamps, stampTotals } from "@/lib/stampBook";
+import { useStamps, newStampCount } from "@/lib/stampBook";
 
-const Seal = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="wax-seal">{n > 9 ? "9+" : n}</span> : null);
+const Seal = ({ n, testid }) => {
+  const [last, setLast] = useState(n);
+  useEffect(() => { if (n > 0) setLast(n); else { const id = setTimeout(() => setLast(0), 350); return () => clearTimeout(id); } }, [n]);
+  if (!(n > 0) && !last) return null;
+  return <span data-testid={testid} className={`wax-seal ${n > 0 ? "" : "wax-seal-out"}`}>{(n || last) > 9 ? "9+" : n || last}</span>;
+};
 
 export const MadeWithEmergent = ({ className = "" }) => (
   <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer" data-testid="made-with-emergent-link"
@@ -78,7 +83,7 @@ export const CompassIcon = () => (
 
 const useNavCounts = () => {
   const c = useStore((s) => s.counts);
-  const stamps = useStamps((s) => stampTotals(s.book).stamps);
+  const stamps = useStamps((s) => newStampCount(s.book, s.seenAt));
   return { letters: (c.letters_unread || 0) + (c.pending_requests || 0), bottles: c.bottles_unread || 0, stamps };
 };
 
@@ -154,9 +159,16 @@ function GearMenu() {
 }
 
 export function AppNav() {
+  const navRef = useRef(null);
+  useEffect(() => {
+    const el = navRef.current; if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--nav-h", `${Math.ceil(el.getBoundingClientRect().bottom)}px`);
+    const ro = new ResizeObserver(set); ro.observe(el); set();
+    return () => ro.disconnect();
+  }, []);
   return (
     <>
-      <header className="reading-fade fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3">
+      <header ref={navRef} className="reading-fade fixed top-0 inset-x-0 z-40 px-4 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between gap-3">
         <div className="md:hidden"><Logo compact /></div>
         <Link to="/" data-testid="tablet-logo-link" aria-label="Home" className="hidden md:block lg:hidden"><WaveMark className="w-8 h-8 text-[#D99A78]" /></Link>
         <div className="hidden lg:flex items-center gap-3"><Logo /><MadeWithEmergent /></div>

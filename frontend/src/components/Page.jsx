@@ -1,6 +1,6 @@
 export function Page({ eyebrow, title, subtitle, children, wide = false, testid }) {
   return (
-    <main data-testid={testid} className={`relative px-4 sm:px-8 pt-24 md:pt-28 pb-32 md:pb-20 mx-auto ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
+    <main data-testid={testid} className={`relative px-4 sm:px-8 page-top pb-32 md:pb-20 mx-auto ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
       <header className="mb-8 md:mb-12 fade-up">
         {eyebrow && <p className="eyebrow text-[#D99A78] mb-3">{eyebrow}</p>}
         <h1 className="font-head text-4xl sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight">{title}</h1>

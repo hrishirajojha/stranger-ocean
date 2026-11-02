@@ -273,6 +273,8 @@ body[data-reading="true"] .sun-hint { display: none; }
 .nav-item:hover .ico-quill .quill-stroke { animation: quillink2 .6s ease-out; }
 .nav-item:hover .ico-bottle .bottle { animation: bottlebob2 .6s ease-in-out; }
 .nav-item:hover .ico-mail .flap { animation: flaplift2 .6s ease-in-out; }
+.page-top { padding-top: calc(var(--nav-h, 72px) + 24px); }
+.wax-seal-out { opacity: 0; transform: scale(0.6); transition: opacity .3s ease, transform .3s ease; }
 .wax-seal { position: absolute; top: -7px; right: -10px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center;
   font: 600 10px var(--font-body); color: #F8F5EF; border-radius: 52% 48% 55% 45% / 47% 55% 45% 53%;
   background: radial-gradient(circle at 35% 30%, #b85546, #9c3b2e 55%, #7a2a20); box-shadow: 0 1px 2px rgba(0,0,0,0.35), inset 0 0 0 1.5px rgba(122,42,32,0.6); }
@@ -409,8 +411,24 @@ body[data-reading="true"] .sun-hint { display: none; }
 .map-frame { border-radius: 6px; overflow: hidden; box-shadow: inset 0 0 0 1px #c9b896, 0 2px 6px rgba(60,40,20,0.15); touch-action: none; }
 .map-svg { display: block; width: 100%; height: auto; cursor: grab; user-select: none; }
 .map-svg:active { cursor: grabbing; }
-.map-land { transition: fill-opacity .2s; }
-.map-land:hover { filter: brightness(1.05) saturate(0.9); }
+.map-land { transition: fill-opacity .2s; cursor: pointer; }
+.map-land:hover { filter: brightness(0.94) saturate(1.1); }
+.map-pop { position: absolute; z-index: 5; min-width: 150px; max-width: 240px; padding: 10px 30px 10px 14px; background: #fbf7ee; border: 1px solid #c9b896; border-radius: 6px; box-shadow: 0 8px 20px -6px rgba(60,40,20,0.4); color: #3b3026;
+  transform: translate(var(--shift), calc(-100% - 14px)); animation: mapPopIn .15s ease-out both; transform-origin: var(--arrow) 100%; }
+.map-pop::after { content: ""; position: absolute; left: var(--arrow); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fbf7ee; border-right: 1px solid #c9b896; border-bottom: 1px solid #c9b896; transform: rotate(45deg); }
+.map-pop-below { transform: translate(var(--shift), 14px); transform-origin: var(--arrow) 0; }
+.map-pop-below::after { bottom: auto; top: -7px; transform: rotate(225deg); }
+@keyframes mapPopIn { from { opacity: 0; scale: 0.92; } to { opacity: 1; scale: 1; } }
+.map-pop-name { font-family: "Nothing You Could Do", cursive; font-size: 21px; line-height: 1.15; }
+.map-pop-count { font-size: 13px; margin-top: 3px; color: #4a3f34; }
+.map-pop-none { color: #9a8b76; font-style: italic; }
+.map-pop-x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; color: #6b5d4c; }
+.map-pop-x:hover { background: rgba(120,95,60,0.12); }
+@media (max-width: 640px) {
+  .map-pop, .map-pop-below { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; max-width: none; transform: none; padding: 14px 52px 14px 16px; transform-origin: 50% 100%; }
+  .map-pop::after { display: none; }
+  .map-pop-x { top: 50%; margin-top: -20px; right: 8px; width: 40px; height: 40px; }
+}
 .map-tip { position: absolute; transform: translate(12px, 12px); pointer-events: none; background: #fbf7ee; border: 1px solid #c9b896; border-radius: 4px; padding: 6px 10px; box-shadow: 0 4px 10px rgba(60,40,20,0.2); font-size: 13px; color: #3b3026; white-space: nowrap; }
 .map-tip b { display: block; font-family: Newsreader, serif; font-size: 15px; }
 .map-tip span { color: #6b5d4c; }

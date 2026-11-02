@@ -402,6 +402,18 @@ async def my_stamps(user=Depends(current_user)):
     return await _stamp_book(user["id"])
 
 
+@api.get("/stamps/seen")
+async def stamps_seen(user=Depends(current_user)):
+    return {"seen_at": user.get("stamps_seen_at")}
+
+
+@api.post("/stamps/seen")
+async def mark_stamps_seen(user=Depends(current_user)):
+    at = now_iso()
+    await db.users.update_one({"id": user["id"]}, {"$set": {"stamps_seen_at": at}})
+    return {"seen_at": at}
+
+
 @api.post("/stamps/collect")
 async def collect_stamp(body: CollectIn, user=Depends(current_user)):
     """Called when a letter is read to the end: one stamp per letter, never for your own or test letters."""

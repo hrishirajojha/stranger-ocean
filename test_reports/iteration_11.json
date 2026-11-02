@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of realistic creatures, subtle sparkle + Settings toggle, About credits, and regression pages (desktop 1920x1080, headless WebGL). Results: 7 of 7 requested features pass after one small fix. Forced dolphin, turtle, glide and jelly all report visible=true with the correct kind. The dolphin shows mid-leap in the sky; the turtle, glide and jelly are rendered. dolphin/turtle/jellyfish -hi.glb return 200 (250KB/773KB/706KB, all under 1MB). creature('whale'|'fish'|'gull') does nothing and throws no error. With creaturesec=6 a turtle spawned naturally (clock about 6). Tapping a frozen dolphin and turtle on screen set state='leave' and opened no letter. Tapping a bottle still starts the open ritual ('Twist the cork'). The Settings Environment tab has a Water sparkle card: sparkle-subtle is active by default, sparkle-off persists lts_prefs.waterSparkle='off', and Subtle restores amt 1.3. The sparkle 'any' count is about 110 (200 or fewer). About shows the 3 Grab3D CC0 credits. /, /write, /map, /bottles and /letter/:id load with no console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "homeOceanScene stepSparkles", "issue": "FIXED BY TESTER: when sparkle was Off, stepSparkles returned before setting amt. window.__ocean.spark().amt stayed at 1 (initial value), or at the last value (1.3) after a live switch to Off, and the spkB counts were stale. It now sets amt=0 and clears spkB on Off. Sparkles were already hidden visually (sparkles.visible=false). Verified: live off gives amt 0 / any 0, and subtle gives amt 1.3 / any about 110.", "selector": "window.__ocean.spark()", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/ocean creatures", "issues": ["The jellyfish (opacity 0.42 at full fade, underwater) is barely visible in daylight. In the test it showed only as a faint pink smudge behind a bottle. Consider a little more opacity or emissive light, or placing it where bottles don't cover it.", "A tapped dolphin vanishes instantly mid-air (stepDolphin hides it at once when state='leave'). The splash makes up for it, but the pop is abrupt. Consider letting it finish its arc or fade out."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make the jellyfish easier to see in daylight",
+    "Optional: give the dolphin a smoother exit when tapped instead of disappearing at once"
+  ],
+  "critical_code_review_comments": [
+    "homeOceanScene.js is 1434 lines; consider splitting (sparkles, water shader, debug API) into modules.",
+    "onClick checks hitBottle() before creatures.tap(), so a bottle in front of a creature takes the tap. That is fine, but line 782's `c !== true && !c.userData.leaving` branch is dead code now that tap() only returns true or null.",
+    "creatures.js loads GLTFLoader/DRACOLoader and the draco decoder from cdn.jsdelivr (three@0.147.0). If the CDN fails, creatures silently never appear (load returns null and nothing is logged). Make sure the CDN three version matches the bundled THREE."
+  ],
+  "updated_files": ["/app/frontend/src/home/homeOceanScene.js (stepSparkles: set amt=0 and clear spkB when sparkle is off)"],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (7/7 features; 1 minor debug-metric bug fixed)"},
+  "seed_data_creation": "None. Test identities (lts_test=1) cleaned via scripts/cleanup_test_data.py (26 test users removed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Settings sparkle card is under /settings/environment (tab testid settings-tab-environment), not the default profile tab. Dolphin test params {z:-11,x0:-5.5,dir:1,at:0.62} put the dolphin at about screen (760,340) at 1920x1080; its y changes with the waves. Turtle {x:0.9,z:-2.6,yaw:1.4,at:6.5} is at about (1470,690). The bottle at (882,618) opens the ritual. creatureInfo() returns null (not {none}) when no debug creaturesec is set. The playbook 'Jev route' instruction does not apply: the app has no such route. One transient 502 was seen once during navigation and did not come back."
+}

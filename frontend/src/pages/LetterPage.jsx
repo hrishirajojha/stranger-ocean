@@ -16,7 +16,7 @@ export default function LetterPage() {
   }, [id]);
 
   return (
-    <main data-testid="letter-page" className="px-4 pt-24 md:pt-28 pb-32 md:pb-16 min-h-[100dvh]">
+    <main data-testid="letter-page" className="px-4 page-top pb-32 md:pb-16 min-h-[100dvh]">
       <div className="max-w-2xl mx-auto mb-5">
         <button data-testid="letter-back-button" onClick={() => (window.history.length > 2 ? navigate(-1) : navigate("/ocean"))} className="flex items-center gap-2 text-sm text-[#9CB8C5] hover:text-white transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back

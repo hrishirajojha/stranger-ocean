@@ -55,7 +55,7 @@ export default function Write() {
        { label: "Keep it private", testid: "support-private-button", onClick: () => release("private") }];
 
   return (
-    <main data-testid="write-page" className="px-4 sm:px-8 pt-20 md:pt-28 pb-32 md:pb-16 max-w-3xl mx-auto">
+    <main data-testid="write-page" className="px-4 sm:px-8 page-top pb-32 md:pb-16 max-w-3xl mx-auto">
       <header className="mb-6 md:mb-8 fade-up">
         <button data-testid="write-back-button" onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm text-[#F8F5EF]/80 hover:text-white mb-5 transition-colors"><ArrowLeft className="w-4 h-4" /> Back</button>
         <h1 className="font-head text-4xl sm:text-5xl lg:text-6xl leading-[1.05]">Write a Letter</h1>

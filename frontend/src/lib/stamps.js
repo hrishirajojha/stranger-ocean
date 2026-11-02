@@ -25,6 +25,7 @@ const hash = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777
 export const countryName = (code) => (code === "SEA" ? "Somewhere at sea" : countries.getName(code, "en", { select: "alias" }) || countries.getName(code, "en") || code);
 export const countryList = () => Object.entries(countries.getNames("en", { select: "official" })).map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
 export const numericId = (code) => countries.alpha2ToNumeric(code);
+export const alpha2FromNumeric = (n) => countries.numericToAlpha2(n);
 export const stampTilt = (code) => ((hash(code || "SEA") % 9) - 4) * 2.2;
 
 export function stampFor(code) {
