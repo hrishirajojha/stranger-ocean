@@ -155,6 +155,7 @@ async def delete_me(user=Depends(current_user)):
     await db.letters.delete_many({"author_id": uid})
     await db.saved.delete_many({"user_id": uid})
     await db.reads.delete_many({"user_id": uid})
+    await db.stamps.delete_many({"user_id": uid})
     await db.reactions.delete_many({"user_id": uid})
     await db.notifications.delete_many({"user_id": uid})
     await db.blocks.delete_many({"$or": [{"blocker_id": uid}, {"blocked_id": uid}]})
@@ -369,6 +370,50 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
         doc["is_test"] = True
     await db.letters.insert_one(dict(doc))
     return {**await letter_out(doc, user["id"]), "held": held}
+
+
+class CollectIn(BaseModel):
+    letter_id: str
+
+
+def _first_line(text: str) -> str:
+    line = (text or "").strip().split("\n")[0]
+    return line[:90] + ("…" if len(line) > 90 else "")
+
+
+async def _stamp_book(uid: str) -> list:
+    rows = await db.stamps.find({"user_id": uid}, {"_id": 0}).sort("collected_at", 1).to_list(5000)
+    if not rows:
+        return []
+    letters = {d["id"]: d for d in await db.letters.find({"id": {"$in": [r["letter_id"] for r in rows]}}, {"_id": 0, "id": 1, "title": 1, "content": 1}).to_list(5000)}
+    book = {}
+    for r in rows:
+        b = book.setdefault(r["country"], {"country": r["country"], "count": 0, "first_collected": r["collected_at"], "last_collected": r["collected_at"], "letter_ids": [], "letters": []})
+        b["count"] += 1
+        b["last_collected"] = r["collected_at"]
+        b["letter_ids"].append(r["letter_id"])
+        L = letters.get(r["letter_id"])
+        b["letters"].append({"id": r["letter_id"], "title": (L or {}).get("title") or "", "first_line": _first_line((L or {}).get("content", "")) if L else "This letter has drifted away.", "collected_at": r["collected_at"]})
+    return sorted(book.values(), key=lambda b: b["last_collected"], reverse=True)
+
+
+@api.get("/stamps")
+async def my_stamps(user=Depends(current_user)):
+    return await _stamp_book(user["id"])
+
+
+@api.post("/stamps/collect")
+async def collect_stamp(body: CollectIn, user=Depends(current_user)):
+    """Called when a letter is read to the end: one stamp per letter, never for your own or test letters."""
+    d = await db.letters.find_one({"id": body.letter_id, "status": "published"}, {"_id": 0, "id": 1, "author_id": 1, "country": 1, "is_test": 1})
+    if not d:
+        raise HTTPException(404, "Letter not found")
+    if d.get("is_test") or d.get("author_id") == user["id"]:
+        return {"collected": False, "reason": "own" if d.get("author_id") == user["id"] else "test"}
+    country = d.get("country") or "SEA"
+    res = await db.stamps.update_one({"user_id": user["id"], "letter_id": d["id"]},
+                                     {"$setOnInsert": {"user_id": user["id"], "letter_id": d["id"], "country": country, "collected_at": now_iso()}}, upsert=True)
+    return {"collected": res.upserted_id is not None, "country": country}
 
 
 @api.get("/me/letters")
@@ -783,6 +828,7 @@ async def startup():
     await db.rate_hits.create_index([("k", 1), ("a", 1), ("at", -1)])
     await db.rate_hits.create_index("exp", expireAfterSeconds=0)
     await db.letters.create_index("id", unique=True)
+    await db.stamps.create_index([("user_id", 1), ("letter_id", 1)], unique=True)
     await db.letters.create_index([("status", 1), ("category", 1)])
     await db.letters.create_index("created_at")
     await db.reads.create_index([("user_id", 1), ("letter_id", 1)], unique=True)

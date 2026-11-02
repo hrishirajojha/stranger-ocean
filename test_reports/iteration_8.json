@@ -1,0 +1,36 @@
+{
+  "summary": "Batch 3 (sea moods, music by emotion, settings, mute, stamp restyle) tested end-to-end. Backend: emotion tagging at publish works (Claude Haiku, obvious grieving/joyful/anxious samples tagged correctly), persisted, returned by GET /letters/{id} and /letters/ocean; keyword fallback works; live DB 100% of published non-test letters tagged (63 ocean items all with emotion). Frontend: mood engine, crossfade (equal-power, sum of squares ~constant), scene MOOD_FX values (rough scale 1.4, stormy 1.75/dark 1, peaceful 0.75), reading eases stormy->calm and returns on Escape, letter music (musicWant=emotion, gain ramps to 0.14, only the opened letter's buffer loaded, music null after close), Settings Letter music switch + Sea mood chips (Always peaceful/calm -> effective()), mute (master gain -> 0), stamp sheet 8 proofs with stamp+postmark+atlas paths, postcard stamp/postmark/Reply/Save/drift all PASS. One headless-observed robustness issue in the sea crossfade reaper (wall-clock vs audio-clock).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/letters/ocean", "issue": "Letters without an emotion omit the 'emotion' key entirely (projection on missing field). In the throwaway _test DB demo letters are never tagged (tag_missing_emotions is skipped when DB_NAME ends with _test), so ocean items there have no 'emotion' key. Live DB is fully tagged, so no user impact; consider returning emotion: null or tagging demo seeds at seed time."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Sea crossfade (sound.js crossfade reap timer)", "issue": "Outgoing voice is stopped/disconnected by a wall-clock setTimeout((secs+0.5)*1000) while the gain curve runs on AudioContext time. In headless Chromium ctx.currentTime advanced at ~0.45x wall clock, so the old loop was cut mid-fade at ~0.17 gain (audible jump) and the new loop was only at ~0.137 of 0.18 when its partner was removed (reaches 0.18 later). On real hardware the clocks match so this is low risk, but any audio clock lag/suspension causes an abrupt cut. Suggest scheduling s.stop(ctx.currentTime + secs) on the audio clock, or checking ctx.currentTime in the reaper.", "affected_selectors": ["window.__ltsSound.sea"]}
+    ],
+    "design_issues": [
+      {"screen": "/stamp-sheet mobile 390px", "issues": ["Fixed header has no backdrop, so the 'Letters to a Stranger' wordmark overlaps the stamp proofs when scrolled (low legibility). Consider a subtle backdrop/gradient behind the header on scroll."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter8_emotion.py", "/app/backend/tests/test_iter7_live_arrivals.py", "/app/test_reports/pytest/pytest_iter8.xml"],
+  "action_items": [
+    "Optional: make the sea-loop reaper use audio-clock time (s.stop(t+secs)) so outgoing loops are never cut mid-fade.",
+    "Optional: return emotion: null (or tag at seed) so /letters/ocean shape is stable for untagged letters.",
+    "Minor design: header legibility over scrolled content on /stamp-sheet mobile."
+  ],
+  "critical_code_review_comments": [
+    "sound.js setSeaMood: if the first mood buffer is still loading when the mood changes, that first loop is skipped and the next starts at full gain with no fade (this.started false) - fine at startup but note it.",
+    "With prefers-reduced-motion the default prefs set soundOn=false, so reduced-motion users get silent ocean + music by default (intentional per earlier batch, just confirm).",
+    "Pre-existing: tests/test_iter3_mood_ratelimit.py::test_static and tests/test_iter4_nav_sound.py::test_audio_served (16 tests) fail because conftest points BASE_URL at the local backend which does not serve frontend static files - test infra, not an app bug.",
+    "Playbook 'Jev route' check: no such route exists in this app - not applicable."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter8_emotion.py (new)", "/app/backend/tests/test_iter7_live_arrivals.py (allow optional 'emotion' key in ocean item shape)"],
+  "success_rate": {"backend": "100% of feature tests (67 passed; 16 pre-existing static-file infra failures)", "frontend": "100% of requested flows (1 minor robustness issue)"},
+  "seed_data_creation": "Test identities/letters with is_test; cleaned via scripts/cleanup_test_data.py (0 test letters remaining).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Debug hooks: ?debug=1&moodsec=N exposes window.__seaMood (force/effective), window.__oceanApi (moodInfo, pickNear), window.__ltsSound. Click page once to start audio. Headless AudioContext clock runs ~0.45x wall clock, so audio gains lag visual progress (visual uses wall clock). Home letter opening needs page.emulate_media(reduced_motion='reduce'); then also set lts_prefs {soundOn:true} because reduced motion defaults sound off. Settings tabs: settings-tab-sound / settings-tab-environment."
+}

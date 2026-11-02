@@ -5,6 +5,7 @@ import { Bell, Info, Settings, Shield, SlidersHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useStore } from "@/lib/store";
 import { Logo, WaveMark } from "./Logo";
+import { useStamps, stampTotals } from "@/lib/stampBook";
 
 const Seal = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="wax-seal">{n > 9 ? "9+" : n}</span> : null);
 
@@ -68,9 +69,18 @@ const MailIcon = () => (
   </svg>
 );
 
+export const CompassIcon = () => (
+  <svg {...svgProps} className="nav-svg ico-compass">
+    <circle cx="12" cy="12" r="9" /><path d="M12 3.6v1.6M12 18.8v1.6M3.6 12h1.6M18.8 12h1.6" />
+    <g className="needle"><path d="M14.8 9.2 13 13l-3.8 1.8L11 11z" /><circle cx="12" cy="12" r=".6" fill="currentColor" /></g>
+  </svg>
+);
+const StampBadge = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="stamp-badge">{n > 99 ? "99+" : n}</span> : null);
+
 const useNavCounts = () => {
   const c = useStore((s) => s.counts);
-  return { letters: (c.letters_unread || 0) + (c.pending_requests || 0), bottles: c.bottles_unread || 0 };
+  const stamps = useStamps((s) => stampTotals(s.book).stamps);
+  return { letters: (c.letters_unread || 0) + (c.pending_requests || 0), bottles: c.bottles_unread || 0, stamps };
 };
 
 const ITEMS = [
@@ -78,6 +88,7 @@ const ITEMS = [
   ["/write", "Write", "Write", QuillIcon, null],
   ["/bottles", "My Bottles", "Bottles", BottleIcon, "bottles"],
   ["/conversations", "Letters", "Letters", MailIcon, "letters"],
+  ["/map", "Map", "Map", CompassIcon, "stamps"],
 ];
 
 function NavItem({ to, label, Icon, seal, testid, tab, waveId }) {
@@ -103,7 +114,7 @@ function NavItems({ tab }) {
         const id = (tab ? short : label).toLowerCase().replace(/\s+/g, "-");
         return (
           <NavItem key={to} to={to} tab={tab} label={tab ? short : label} Icon={Icon} testid={`${pre}-${id === "my-bottles" ? "bottles" : id}`} waveId={`${pre}-wave`}
-            seal={key ? <Seal n={counts[key]} testid={`${pre}-${key}-seal`} /> : null} />
+            seal={key === "stamps" ? <StampBadge n={counts.stamps} testid={`${pre}-stamps-badge`} /> : key ? <Seal n={counts[key]} testid={`${pre}-${key}-seal`} /> : null} />
         );
       })}
     </LayoutGroup>
@@ -175,7 +186,7 @@ function MobileBottomNav() {
   if (typing) return null;
   return (
     <nav data-testid="mobile-bottom-nav" className="reading-fade md:hidden fixed z-40 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom,0px))] nav-frost nav-bar rounded-full">
-      <div className="grid grid-cols-4"><NavItems tab /></div>
+      <div className="grid grid-cols-5"><NavItems tab /></div>
     </nav>
   );
 }

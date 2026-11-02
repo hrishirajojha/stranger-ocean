@@ -7,6 +7,17 @@ const SCENE = { day: { gain: [0.82, 1.18], lp: [1400, 2200] }, dusk: { gain: [0.
 const SEA_GAIN = { peaceful: 0.22, calm: 0.22, rough: 0.2, stormy: 0.18 };
 const MUSIC_GAIN = 0.14, MUSIC_IN = 3, MUSIC_OUT = 2, MUSIC_OFFSET = 4;
 const MAX_FX = 3;
+const LAYER_FILES = { rain: "rain-soft", wind: "wind-soft", swell: "deep-swell", gulls: "gulls-distant" };
+// How the ambience sounds while reading a letter of each emotion.
+const LETTER_SOUND = {
+  hopeful: { sea: "calm", lp: 3500, gain: 0.22, layers: { gulls: 0.05 } },
+  joyful: { sea: "calm", lp: 4000, gain: 0.23, layers: { gulls: 0.07 } },
+  tender: { sea: "peaceful", lp: 2200, gain: 0.2 },
+  nostalgic: { sea: "peaceful", lp: 1600, gain: 0.2, layers: { wind: 0.04 } },
+  sad: { sea: "peaceful", lp: 1400, gain: 0.19, layers: { rain: 0.06 } },
+  grieving: { sea: "peaceful", lp: 1100, gain: 0.18, layers: { rain: 0.06, swell: 0.08 } },
+  anxious: { sea: "rough", gain: 0.15, layers: { wind: 0.04 }, then: { sea: "calm", lp: 2600, gain: 0.2, fade: ["wind"] } },
+};
 const isMobile = () => window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
 
 // Trims MP3 encoder padding so loops are gapless.
@@ -28,7 +39,11 @@ function curve(from, to, fadeIn, n = 64) {
 }
 
 class SoundEngine {
-  prefs = { enabled: true, volume: 1, ambient: true, effects: true, music: true };
+  prefs = { enabled: true, volume: 1, ambient: true, effects: true, music: true, moodFollow: true };
+  layers = {};
+  letterMode = null;
+  lpOverride = null;
+  baseMood = null;
   ctx = null;
   buffers = {};
   loading = {};
@@ -92,28 +107,38 @@ class SoundEngine {
   }
 
   setSeaMood(m, secs) {
+    this.baseMood = m;
+    if (this.letterMode) return;
     this.seaTarget = m;
     this.loadSea(m).then((buf) => {
-      if (!buf || this.seaTarget !== m) return;
+      if (!buf || this.seaTarget !== m || this.letterMode) return;
       this.crossfade(m, this.started ? secs : 0);
       this.started = true;
       if (!isMobile()) MOODS.forEach((k) => this.loadSea(k));
     });
   }
 
-  crossfade(m, secs) {
+  crossfade(m, secs, gain = SEA_GAIN[m]) {
     const t = this.ctx.currentTime;
     this.seaVoice(m);
     for (const [k, v] of Object.entries(this.sea)) {
-      const p = v.g.gain, from = p.value, to = k === m ? SEA_GAIN[k] : 0;
+      const p = v.g.gain, from = p.value, to = k === m ? gain : 0;
       p.cancelScheduledValues(t);
       if (secs <= 0 || Math.abs(from - to) < 1e-4) p.setValueAtTime(to, t);
       else p.setValueCurveAtTime(curve(from, to, k === m), t, secs);
     }
     clearTimeout(this.reap);
-    this.reap = setTimeout(() => {
-      for (const [k, v] of Object.entries(this.sea)) if (k !== this.seaTarget) { try { v.s.stop(); } catch { /* stopped */ } v.s.disconnect(); delete this.sea[k]; }
-    }, (secs + 0.5) * 1000);
+    const reap = () => {
+      let busy = false;
+      for (const [k, v] of Object.entries(this.sea)) {
+        if (k === this.seaTarget) continue;
+        if (v.g.gain.value > 0.003) { busy = true; continue; }
+        try { v.s.stop(); } catch { /* stopped */ }
+        v.s.disconnect(); delete this.sea[k];
+      }
+      if (busy) this.reap = setTimeout(reap, 1000);
+    };
+    this.reap = setTimeout(reap, (secs + 0.5) * 1000);
   }
 
   applyAmbient(secs = 1) {
@@ -129,10 +154,63 @@ class SoundEngine {
     this.lastSwell = now;
     const t = this.ctx.currentTime, { gain, lp } = this.scene;
     this.breath.gain.setTargetAtTime(gain[0] + (gain[1] - gain[0]) * k, t, 0.4);
-    this.lp.frequency.setTargetAtTime(lp[0] + (lp[1] - lp[0]) * k, t, 0.4);
+    if (!this.lpOverride) this.lp.frequency.setTargetAtTime(lp[0] + (lp[1] - lp[0]) * k, t, 0.4);
   }
 
   setScene(name) { this.scene = SCENE[name] || SCENE.day; this.lastSwell = 0; this.swell(this.swellK); }
+
+  // ---------- the ocean follows the letter's emotion ----------
+  loadLayer(k) { return this.load(`layer-${k}`, `layers/layer-${LAYER_FILES[k]}.mp3`); }
+  preloadLetterMood(e) {
+    if (!this.ctx || !this.prefs.moodFollow) return;
+    const L = LETTER_SOUND[e] || LETTER_SOUND.tender;
+    this.loadSea(L.sea); if (L.then) this.loadSea(L.then.sea);
+    Object.keys(L.layers || {}).forEach((k) => this.loadLayer(k));
+  }
+
+  layerTo(k, v, secs) {
+    let l = this.layers[k];
+    if (!l) {
+      if (v <= 0) return;
+      const buf = this.buffers[`layer-${k}`];
+      if (!buf) { this.loadLayer(k).then((b) => b && this.letterMode && this.layerTo(k, v, secs)); return; }
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), [a, b] = loopPoints(buf);
+      s.buffer = buf; s.loop = true; s.loopStart = a; s.loopEnd = b; g.gain.value = 0; s.connect(g).connect(this.amb); s.start(0, a);
+      l = this.layers[k] = { s, g };
+    }
+    this.ramp(l.g.gain, v, secs);
+    if (v <= 0) { clearTimeout(l.stop); l.stop = setTimeout(() => { if (this.layers[k] === l) { try { l.s.stop(); } catch { /* stopped */ } delete this.layers[k]; } }, secs * 1000 + 200); }
+    else clearTimeout(l.stop);
+  }
+
+  letterMood(e) {
+    if (!this.ctx || !this.prefs.moodFollow) return;
+    const L = LETTER_SOUND[e] || LETTER_SOUND.tender;
+    this.letterMode = e; this.seaTarget = L.sea;
+    clearTimeout(this.letterTimer);
+    this.loadSea(L.sea).then((buf) => {
+      if (!buf || this.letterMode !== e) return;
+      this.crossfade(L.sea, 3, L.gain);
+      this.lpOverride = L.lp || null; if (L.lp) this.lp.frequency.setTargetAtTime(L.lp, this.ctx.currentTime, 1);
+      for (const [k, v] of Object.entries(L.layers || {})) this.layerTo(k, v, 4);
+      if (L.then) this.letterTimer = setTimeout(() => this.loadSea(L.then.sea).then((b2) => {
+        if (!b2 || this.letterMode !== e) return;
+        this.seaTarget = L.then.sea; this.crossfade(L.then.sea, 20, L.then.gain);
+        this.lpOverride = L.then.lp; this.ramp(this.lp.frequency, L.then.lp, 20);
+        (L.then.fade || []).forEach((k) => this.layerTo(k, 0, 20));
+      }), 3000);
+    });
+  }
+
+  letterEnd() {
+    if (!this.letterMode || !this.ctx) { this.letterMode = null; return; }
+    this.letterMode = null; this.lpOverride = null; clearTimeout(this.letterTimer);
+    Object.keys(this.layers).forEach((k) => this.layerTo(k, 0, 3));
+    const m = this.baseMood || "calm";
+    this.seaTarget = m;
+    this.loadSea(m).then((b) => b && !this.letterMode && this.crossfade(m, 3));
+    this.lastSwell = 0; this.swell(this.swellK);
+  }
 
   // ---------- letter music ----------
   loadMusic(e) { return this.ctx && e ? this.load(`music-${e}`, `music/music-${e}.mp3`) : Promise.resolve(null); }
@@ -171,6 +249,7 @@ class SoundEngine {
     if (!this.ctx) return;
     this.applyMaster(this.prefs.enabled && !was ? 2 : 1);
     this.applyAmbient(1);
+    if (!this.prefs.moodFollow && this.letterMode) this.letterEnd();
     if (!this.prefs.music && this.music) this.stopMusic(true);
     else if (this.prefs.music && this.musicWant && !this.music) this.playMusic(this.musicWant);
   }

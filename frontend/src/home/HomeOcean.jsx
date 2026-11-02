@@ -1,6 +1,6 @@
 import { SunHint } from "./SunHint";
 import { Stamp, Postmark, PcFrame } from "@/components/Stamp";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls, useMotionValue, useTransform, animate } from "framer-motion";
 import { Bookmark, BookmarkCheck, X } from "lucide-react";
@@ -9,6 +9,8 @@ import { useStore } from "@/lib/store";
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { seaMood } from "@/lib/seaMood";
+import { Ritual, Keepsake, keepsakeFor } from "./Ritual";
+import { collectStamp } from "@/lib/stampBook";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
 import FallbackOcean from "@/components/FallbackOcean";
@@ -27,20 +29,25 @@ const isSheet = () => window.matchMedia("(max-width: 640px)").matches;
 const splitLines = (text = "") => text.split(/\n+/).map((p) => p.split(/(?<=[.!?])\s+/));
 
 function LetterText({ letter, shown }) {
+  const [all, setAll] = useState(false);
+  useEffect(() => { if (!shown) setAll(false); }, [shown]);
+  const paras = splitLines(letter.content), total = paras.reduce((s, p) => s + p.length, 0) + 2;
+  const step = Math.min(0.22, 1.5 / total);
   let n = 0;
-  const line = () => ({ initial: false, animate: { opacity: shown ? 1 : 0, y: shown ? 0 : 6 }, transition: { duration: 0.45, delay: shown ? 0.12 * n++ : 0 } });
+  const ic = `ink ${shown ? "ink-on" : ""}`, d = () => ({ animationDelay: `${(n++) * step}s` });
   return (
-    <>
-      {letter.title && <motion.h2 {...line()} className="pc-title" data-testid="home-letter-title">{letter.title}</motion.h2>}
+    <div className={all ? "ink-all" : ""} onClick={() => setAll(true)} data-testid="home-letter-ink">
+      {letter.title && <h2 className={`pc-title ${ic}`} style={d()} data-testid="home-letter-title">{letter.title}</h2>}
       <div id="hoLetterText" data-testid="home-letter-text" className="ho-text">
-        {splitLines(letter.content).map((sentences, i) => (
-          <p key={i}>{sentences.map((s, j) => <motion.span key={j} {...line()}>{s}{" "}</motion.span>)}</p>
+        {paras.map((sentences, i) => (
+          <p key={i}>{sentences.map((s, j) => <span key={j} className={ic} style={d()}>{s}{" "}</span>)}</p>
         ))}
       </div>
-      <motion.p {...line()} className="ho-from" data-testid="home-letter-from">— {letter.author}</motion.p>
-    </>
+      <p className={`ho-from ${ic}`} style={d()} data-testid="home-letter-from">— {letter.author}</p>
+    </div>
   );
 }
+const inkTime = (letter) => { const t = splitLines(letter?.content).reduce((s, p) => s + p.length, 0) + 2; return Math.min(2, t * Math.min(0.22, 1.5 / t) + 0.45); };
 
 function CardActions({ letter, onReply, onSave, onClose }) {
   return (
@@ -75,6 +82,18 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
   const y = useTransform(u, (v) => (sheet && !reduce ? `${(1 - v) * 100}%` : "0%"));
   const lx = useTransform(u, (v) => inset(v)), rx = useTransform(u, (v) => -inset(v));
   const curlOp = useTransform(u, (v) => (reduce || sheet ? 0 : 1 - Math.max(0, (v - 0.8) / 0.2)));
+  const backlit = useTransform(u, (v) => (v <= 0.3 || v >= 0.95 ? 0 : Math.sin(((v - 0.3) / 0.65) * Math.PI) * 0.55));
+  const keep = keepsakeFor(letter?.id);
+  useEffect(() => {
+    if (!open || !letter || reduce) return;
+    const id = setTimeout(() => sound.play("paper-tuck", 0.3), inkTime(letter) * 1000 + 120);
+    return () => clearTimeout(id);
+  }, [open, letter?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open || !letter || veiled) return;
+    const id = setTimeout(() => collectStamp(letter), Math.max(3000, inkTime(letter) * 1000 + 1500));
+    return () => clearTimeout(id);
+  }, [open, letter?.id, veiled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     try {
@@ -105,15 +124,17 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
                 <svg viewBox="0 0 160 10" aria-hidden><path d="M6 5 H62 M98 5 H154 M70 5 q5 -5 10 0 q5 5 10 0 M66 5 l2 -2 l2 2 l-2 2 Z M90 5 l2 -2 l2 2 l-2 2 Z" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" /></svg>
               </header>
               <div className="pc-grid">
-                <div className="pc-left"><LetterText letter={letter} shown={open} /></div>
+                <div className="pc-left"><LetterText letter={letter} shown={open} />{keep && open && <Keepsake kind={keep} />}</div>
                 <div className="pc-right">
-                  <div className="pc-stampbox"><Stamp code={letter.country} tilt={2.5} /><Postmark date={letter.created_at} className="pc-postmark" /></div>
+                  <div className={`pc-stampbox ${open ? "pc-press" : "pc-unpressed"}`} style={{ animationDelay: `${inkTime(letter)}s` }}><Stamp code={letter.country} tilt={2.5} /><Postmark date={letter.created_at} className="pc-postmark" /></div>
                   <div className="pc-address font-hand" data-testid="postcard-address"><p>To a stranger,</p><p>somewhere at sea,</p><p>wherever this finds you.</p></div>
                 </div>
               </div>
             </>
           ))}
           <Curl side="l" x={lx} opacity={curlOp} /><Curl side="r" x={rx} opacity={curlOp} />
+          {letter && !veiled && !reduce && <motion.div className="pc-backlit" style={{ opacity: backlit }} aria-hidden><p>{letter.content}</p></motion.div>}
+          <span className="pc-salt" aria-hidden />
         </div>
         {letter && !veiled && (
           <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4, delay: open ? 0.5 : 0 }} className="pc-actions space-y-2">
@@ -145,10 +166,21 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   const u = useMotionValue(0);
   const backdrop = useTransform(u, (v) => Math.min(1, v * 1.4));
   const reduce = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const [ritual, setRitual] = useState({ stage: null, dir: 0 });
+  const skipped = useRef(false);
+  const twinePoint = useCallback(() => oceanRef.current?.twinePoint(), []);
+  const skip = () => {
+    oceanRef.current?.skip(); skipped.current = true;
+    const n = Number(localStorage.getItem("lts_skips") || 0) + 1;
+    localStorage.setItem("lts_skips", String(n));
+    if (n === 3 && !useStore.getState().prefs.instantOpen) {
+      toast("You often skip the opening.", { description: "Open letters instantly from now on? You can change this in Settings.", action: { label: "Always open instantly", onClick: () => useStore.getState().setPrefs?.({ instantOpen: true }) } });
+    }
+  };
 
   const close = () => {
     const o = oceanRef.current; if (!o || u.get() < 1) return;
-    setOpen(false); sound.play("paper-unroll"); sound.stopMusic(); seaMood.setReading(false);
+    setOpen(false); sound.play("paper-unroll"); sound.stopMusic(); sound.letterEnd(); o.setLetterMood(null); seaMood.setReading(false);
     if (reduce) animate(u, 0, { duration: 0.4, onComplete: () => o.release() });
     else o.release();
   };
@@ -214,6 +246,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
           pending.current = null; failRef.current = false;
           document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true); seaMood.setReading(true);
           if (ref?.emotion) sound.preloadMusic(ref.emotion);
+          sound.preloadLetterMood(ref?.emotion || "tender");
           setPicked(ref?.content ? ref : null);
           if (!ref?.content) (ref ? http.get(`/letters/${ref.id}`) : http.get("/letters/random")).then(({ data }) => setPicked(data)).catch((e) => {
             console.error("Could not open this bottle", e);
@@ -228,8 +261,13 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);
         },
-        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); sound.stopMusic(); seaMood.setReading(false); },
-        onSound: (n) => sound.play(n, n === "bottle-splash" ? 0.4 : 0.5),
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); sound.stopMusic(); sound.letterEnd(); oceanRef.current?.setLetterMood(null); seaMood.setReading(false); },
+        onSound: (n, g) => sound.play(n, g ?? (n === "bottle-splash" ? 0.4 : 0.5)),
+        onStage: (s, d) => {
+          setRitual({ stage: s, dir: d });
+          if (s === "open" && d > 0) { if (!skipped.current) localStorage.setItem("lts_skips", "0"); skipped.current = false; }
+        },
+        instant: () => !!useStore.getState().prefs.instantOpen,
         onScene: (k) => { sound.setScene(k); useStore.setState({ homeScene: k }); },
         onSwell: (k) => sound.swell(k),
       });
@@ -258,6 +296,11 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   }, [reduce, u]);
 
   useEffect(() => { if (open && picked?.emotion) sound.playMusic(picked.emotion); }, [open, picked?.id, picked?.emotion]);
+  useEffect(() => {
+    if (!picked || useStore.getState().prefs.moodFollow === false) return;
+    const e = picked.emotion || "tender";
+    sound.letterMood(e); oceanRef.current?.setLetterMood(e);
+  }, [picked?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
   useEffect(() => { oceanRef.current?.setQuality(quality); }, [quality]);
@@ -274,6 +317,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         <>
           <motion.div className="ho-backdrop" style={{ opacity: backdrop, pointerEvents: open ? "auto" : "none" }} onClick={() => closeRef.current()} data-testid="home-letter-backdrop" aria-hidden />
           <LetterCard letter={picked} u={u} open={open} reduce={reduce} onClose={() => closeRef.current()} onLetter={setPicked} />
+          {!reduce && ritual.stage && <Ritual stage={ritual.stage} dir={ritual.dir} onSkip={skip} onPull={() => oceanRef.current?.advance("twine")} getPoint={twinePoint} />}
         </>,
         document.body,
       )}

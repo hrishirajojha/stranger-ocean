@@ -1,6 +1,7 @@
+import { createCreatures } from "./creatures";
 // Half-submerged lens (three r147 global): one camera, above pass + underwater pass, joined by a living waterline.
 // All scene shaders output linear radiance; ACES, exposure and sRGB happen once, in the composite.
-export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight = false, quality = "auto", mode: mode0 = "home", canPick, onPick, onSound, onProgress, onClosed, onScene, onSwell }) {
+export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight = false, quality = "auto", mode: mode0 = "home", canPick, onPick, onSound, onProgress, onClosed, onScene, onSwell, onStage, instant }) {
   const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700;
   const SPEED = reduceMotion ? 0.35 : 1.0;
   const disposables = [];
@@ -170,7 +171,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
       time: { value: 0 }, rippleTime: { value: 0 }, waveScale: { value: 1 }, waveQ: { value: 1 }, farCap: { value: 1.15 }, foamAmt: { value: 0 }, nStr: { value: 1 }, cFoam: { value: T(0xe9f0f2) }, normalSampler: { value: makeNormalMap(256) },
       sunDir: { value: new THREE.Vector3() }, cHor: CU(), cPath: CU(), pathAmt: { value: 0 }, glitter: { value: 1 },
-      uGA: { value: 0.1 }, cTrough: CU(), cFace: CU(), cDeep: CU(), cTeal: CU(), cGreen: CU(), cRefl: CU(), cGlint: CU(),
+      uGA: { value: 0.1 }, cTrough: CU(), cFace: CU(), cDeep: CU(), cTeal: CU(), cGreen: CU(), cRefl: CU(), cGlint: CU(), cSheen: CU(), sheenAmt: { value: 0.5 },
     }),
     vertexShader: `
       uniform float time; ${SWELL_GLSL}
@@ -186,8 +187,8 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D normalSampler; uniform float rippleTime, pathAmt, glitter, time, uGA, foamAmt, nStr, waveScale;
-      uniform vec3 sunDir, cHor, cPath, cTrough, cFace, cDeep, cTeal, cGreen, cRefl, cGlint, cFoam;
+      uniform sampler2D normalSampler; uniform float rippleTime, pathAmt, glitter, time, uGA, foamAmt, nStr, waveScale, sheenAmt;
+      uniform vec3 sunDir, cHor, cPath, cTrough, cFace, cDeep, cTeal, cGreen, cRefl, cGlint, cFoam, cSheen;
       varying vec3 vWorld; varying vec3 vN; varying float vH;
       #include <fog_pars_fragment>
       vec2 nm(vec2 uv){ return texture2D(normalSampler, uv).xy * 2.0 - 1.0; }
@@ -203,10 +204,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         vec3 V = vWorld - cameraPosition; float dist = length(V); V /= dist;
         float fade = 1.0 - smoothstep(25.0, 500.0, dist);
         vec2 p = vWorld.xz * 0.22;
-        vec2 dn = nm(p + vec2(rippleTime * 0.021, rippleTime * 0.013)) * 0.5 + nm(p * 2.3 - vec2(rippleTime * 0.017, -rippleTime * 0.026)) * 0.35
-                + nm(p * 0.31 + vec2(-rippleTime * 0.006, rippleTime * 0.009)) * 0.6;
+        vec2 dn = nm(p + vec2(rippleTime * 0.021, rippleTime * 0.013)) * 0.42 + nm(p * 2.3 - vec2(rippleTime * 0.017, -rippleTime * 0.026)) * 0.16
+                + nm(p * 0.31 + vec2(-rippleTime * 0.006, rippleTime * 0.009)) * 0.8;
         vec3 wn = normalize(vN);
-        vec3 n = normalize(vec3(wn.x / wn.y - dn.x * 0.32 * nStr * fade, 1.0, wn.z / wn.y - dn.y * 0.32 * nStr * fade));
+        vec3 n = normalize(vec3(wn.x / wn.y - dn.x * 0.27 * nStr * fade, 1.0, wn.z / wn.y - dn.y * 0.27 * nStr * fade));
         vec3 R = reflect(V, n);
         float g0 = -V.y, gr = clamp(R.y, 0.0, 1.0), g = mix(g0, gr, 0.5 * smoothstep(0.0, 0.1, g0));
         vec2 sxz = normalize(sunDir.xz + vec2(1e-4));
@@ -223,6 +224,15 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         float sr = max(dot(R, sunDir), 0.0);
         float path = pow(sr, 28.0) * smoothstep(-0.2, 0.0, sunDir.y);
         col = mix(col, cPath, clamp(path * pathAmt, 0.0, 1.0));
+        // slow drifting patches: one area a little more teal, another a little more blue
+        float pt = vnoise(vWorld.xz * 0.011 + vec2(time * 0.0023, -time * 0.0017)) * 2.0 - 1.0;
+        col *= vec3(1.0 - 0.04 * pt, 1.0 + 0.1 * pt, 1.0 - 0.1 * pt);
+        // crest height near the local maximum (0 trough .. 1 crest)
+        float hN = clamp(vH / (0.42 * max(waveScale, 0.2)) * 0.5 + 0.5, 0.0, 1.0);
+        // glossy silk sheen on the faces that look toward the sun
+        float sheen = pow(max(dot(normalize(vec3(R.x, max(R.y, 0.0) * 0.6, R.z)), normalize(vec3(sunDir.x, sunDir.y * 0.6, sunDir.z))), 0.0), 22.0)
+                    * smoothstep(-0.15, 0.35, toSun) * smoothstep(0.25, 0.8, hN) * (1.0 - smoothstep(40.0, 360.0, dist));
+        col += cSheen * sheen * sheenAmt;
         if (glitter > 0.0) {
           float stretch = mix(2.2, 3.2, smoothstep(5.0, 120.0, dist));
           vec2 q = vec2(vWorld.x / stretch, vWorld.z);
@@ -230,9 +240,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
           float s1 = glint(V, sl, q * 2.6 + vec2(rippleTime * 0.07, -rippleTime * 0.05), uGA);
           float s2 = glint(V, sl, q * 1.1 + vec2(-rippleTime * 0.045, rippleTime * 0.035), uGA * 0.8) * 0.8;
           float s3 = glint(V, sl, q * 0.45 + vec2(rippleTime * 0.02, rippleTime * 0.03), uGA * 0.6) * 1.6 * (1.0 - smoothstep(4.0, 14.0, dist));
-          float band = 0.35 + 0.65 * pow(max(dot(normalize(V.xz), sxz), 0.0), 2.0);
-          float face = smoothstep(-0.2, 0.25, vH) * (0.6 + 0.4 * smoothstep(-0.2, 0.3, toSun));
-          float gl = (s1 + s2 + s3) * 1.4 * face * band * (1.0 - smoothstep(60.0, 420.0, dist));
+          float band = 0.25 + 0.75 * pow(max(dot(normalize(V.xz), sxz), 0.0), 2.5);
+          float ridge = smoothstep(0.55, 0.9, hN) * (0.45 + 0.55 * smoothstep(-0.15, 0.3, toSun));
+          float gl = (s1 + s2 + s3) * 2.0 * ridge * band * (1.0 - smoothstep(60.0, 420.0, dist));
           col += cGlint * gl * glitter;
         }
         if (foamAmt > 0.001) {
@@ -295,12 +305,12 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   const underRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const drops = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)), dropV = new Array(6).fill(0);
   const compMat = new THREE.ShaderMaterial({
-    uniforms: { exposure: { value: EXPOSURE }, storm: { value: 0 }, tAbove: { value: aboveRT.texture }, tUnder: { value: underRT.texture }, lineH: { value: new Array(10).fill(0) }, drops: { value: drops },
+    uniforms: { exposure: { value: EXPOSURE }, storm: { value: 0 }, starAmt: { value: 1 }, cHalo: { value: new THREE.Color(1, 1, 1) }, tAbove: { value: aboveRT.texture }, tUnder: { value: underRT.texture }, lineH: { value: new Array(10).fill(0) }, drops: { value: drops },
       split: { value: SPLIT }, px: { value: 1 / window.innerHeight }, aspect: { value: camera.aspect }, time: { value: 0 }, wash: { value: 0 }, washPh: { value: 0 },
       cCaus: CU(), cTopU: CU(), caus: { value: 1 }, cHL: CU(), hlA: { value: 0.3 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: `
-      uniform sampler2D tAbove, tUnder; uniform float lineH[10]; uniform vec4 drops[6];
+      uniform sampler2D tAbove, tUnder; uniform float lineH[10]; uniform vec4 drops[6]; uniform float starAmt; uniform vec3 cHalo;
       uniform float split, px, aspect, time, caus, wash, washPh, exposure, hlA, storm; uniform vec3 cCaus, cTopU, cHL; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
       vec3 aces(vec3 c){
@@ -335,7 +345,16 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
           float a = float(i) * 2.39996, r = 1.5 + float(i) * 0.42;
           bl += max(texture2D(tAbove, uv + vec2(cos(a) / aspect, sin(a)) * px * r).rgb - 4.0, 0.0) * (1.0 - float(i) / 13.0);
         }
-        above += min(bl * 0.03, vec3(1.2));
+        above += min(bl * 0.03, vec3(1.2)) * cHalo;
+        if (starAmt > 0.0) {
+          vec3 st = vec3(0.0);
+          for (int i = 1; i <= 5; i++) {
+            float r = float(i) * 1.8, w = 1.0 - float(i) / 6.0; vec2 ox = vec2(px * r / aspect, 0.0), oy = vec2(0.0, px * r);
+            st += (max(texture2D(tAbove, uv + ox).rgb - 6.0, 0.0) + max(texture2D(tAbove, uv - ox).rgb - 6.0, 0.0)
+                 + max(texture2D(tAbove, uv + oy).rgb - 6.0, 0.0) + max(texture2D(tAbove, uv - oy).rgb - 6.0, 0.0)) * w;
+          }
+          above += min(st * 0.05 * starAmt, vec3(0.9)) * cHalo;
+        }
         vec2 uw = uv + wob + vec2(sin(uv.y * 9.0 + time * 0.6), cos(uv.x * 7.0 - time * 0.5)) * px * 1.5;
         vec3 under = texture2D(tUnder, uw).rgb;
         float below = max(b - uv.y, 0.0);
@@ -426,6 +445,8 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
 
   let placed = false;
   const bottles = createBottles({ THREE, scene, renderer, track, count: () => (isMobile ? 18 : Math.max(18, Math.round(35 * LEVELS[Math.max(level, 0)].bottles))) });
+  const creatures = createCreatures({ THREE, scene, track, wave: (x, z, tt) => wave(x, z, tt, cwv), bottles, busyBottle: () => seq?.b, reduceMotion, isMobile });
+  const cwv = { x: 0, z: 0, h: 0, nx: 0, ny: 1, nz: 0 };
 
   let mode = mode0;
   const halfView = () => Math.min(THREE.MathUtils.degToRad(58), Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) * camera.aspect) - THREE.MathUtils.degToRad(4));
@@ -436,7 +457,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     day: { elev: 14, az: window.innerWidth / window.innerHeight > 1.2 ? 166 : 172, gH: 0.06,
       skyTop: T(0x2f78b0), skyMid: T(0x62a9d3), skyGlow: T(0x98c7e0), skyHor: T(0xcfe6ee), sun: T(0xfff6e2), discR: 0.026, glowI: 0.25,
       seaHor: T(0x5d9cc0), seaMid: T(0x2e74a4), seaNear: T(0x124f7c),
-      wTrough: T(0x1a3f57), wFace: T(0x40637a), wDeep: T(0x1a5f9e), wTeal: T(0x1b8a8f), wGreen: T(0x2e9e8a), wRefl: T(0x7cc3e6), wGlint: new THREE.Color(9, 8.6, 7.6), path: T(0xffffff), pathAmt: 0.05, glitter: 1,
+      wTrough: T(0x0a2433), wFace: T(0x40637a), wDeep: T(0x1a5f9e), wTeal: T(0x1b8a8f), wGreen: T(0x2e9e8a), wRefl: T(0x7cc3e6), wGlint: T(0xfff6e2).multiplyScalar(10), wSheen: T(0xd8cba8).multiplyScalar(0.8), sheenAmt: 0.3, halo: new THREE.Color(1, 0.98, 0.94), duskK: 0, path: T(0xffffff), pathAmt: 0.05, glitter: 1,
       hl: C(0xe9f7fb), uTop: T(0x3aa6c6), uMid: T(0x1a7aa3), uBot: T(0x0a3a5c), uFogD: 0.3, shaft: T(0xa6e3f2), shaftAmt: 0.06, caus: 1,
       glass: C(0xd9eef0), cork: C(0xb07a4a), paper: C(0xe9dcbf),
       lightC: C(0xfff6e2), lightI: 1.0, hemiC: C(0xcfe6ee), hemiG: C(0x124f7c), hemiI: 1.1,
@@ -446,7 +467,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     dusk: { elev: 0.7, az: 174, gH: 0.035,
       skyTop: T(0x2b2f5c), skyMid: T(0x7b5e92), skyGlow: T(0xe7a59a), skyHor: T(0xf6c9a8), sun: T(0xffd7ad), discR: 0.026, glowI: 0.45,
       seaHor: T(0xb08a96), seaMid: T(0x5a5478), seaNear: T(0x20264a),
-      wTrough: T(0x1a1c3a), wFace: T(0x4a4a6e), wDeep: T(0x3b3f6e), wTeal: T(0x4f5f8a), wGreen: T(0x6a5f8c), wRefl: T(0xd9a8a4), wGlint: T(0xffc79a).multiplyScalar(5), path: T(0xffc79a), pathAmt: 0.9, glitter: 0.35,
+      wTrough: T(0x1d292d), wFace: T(0x4a4a6e), wDeep: T(0x3b3f6e), wTeal: T(0x4f5f8a), wGreen: T(0x6a5f8c), wRefl: T(0xd9a8a4), wGlint: T(0xfcedaf).multiplyScalar(8), wSheen: T(0xc79a68).multiplyScalar(1.2), sheenAmt: 0.5, halo: new THREE.Color(1, 0.82, 0.5), duskK: 1, path: T(0xffc79a), pathAmt: 0.9, glitter: 0.75,
       hl: C(0xf3d9d2), uTop: T(0x4b5f86), uMid: T(0x2c3a62), uBot: T(0x0f1730), uFogD: 0.3, shaft: T(0xd4adc3), shaftAmt: 0.07, caus: 0.5,
       glass: C(0xe3d6dc), cork: C(0x9c6a45), paper: C(0xe6d2bf),
       lightC: C(0xffd7ad), lightI: 0.75, hemiC: C(0xd2bcc0), hemiG: C(0x20264a), hemiI: 0.85,
@@ -477,7 +498,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     const wu = waterMat.uniforms;
     baseScale = s.scale; sea.ripple = s.ripple;
     wu.sunDir.value.copy(sun);
-    wu.cHor.value.copy(s.seaHor); ['Trough', 'Face', 'Deep', 'Teal', 'Green', 'Refl', 'Glint'].forEach((k) => wu[`c${k}`].value.copy(s[`w${k}`])); wu.cPath.value.copy(s.path); wu.pathAmt.value = s.pathAmt;
+    wu.cHor.value.copy(s.seaHor); ['Trough', 'Teal', 'Green', 'Refl', 'Glint', 'Sheen'].forEach((k) => wu[`c${k}`].value.copy(s[`w${k}`])); baseDeep.copy(s.wDeep); baseFace.copy(s.wFace); wu.cPath.value.copy(s.path); wu.pathAmt.value = s.pathAmt; wu.sheenAmt.value = s.sheenAmt; compMat.uniforms.cHalo.value.copy(s.halo); duskK = s.duskK; baseUTop.copy(s.uTop); baseUMid.copy(s.uMid);
     glitterAmt = s.glitter;
     fogA.color.copy(s.skyHor); fogA.density = s.fogD;
     fogU.color.copy(s.uMid); fogU.density = s.uFogD;
@@ -504,6 +525,67 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     stormy: { scale: 1.75, q: 1.45, foam: 0.85, dark: 1, drift: 3.2, cloud: 0.3, ripple: 1.8, nStr: 1.6, rock: 1.5, gust: 1, spray: 1 },
   };
   const wx = { ...MOOD_FX.calm }, wxFrom = { ...wx };
+  // ---------- Sea colour looks: the water slowly drifts between them ----------
+  const LOOKS = Object.fromEntries(Object.entries({ ocean: [0x1a5f9e, 0x2e74a4], teal: [0x135f63, 0x1b8a8f], green: [0x1c5e52, 0x2e9e8a], turquoise: [0x12708a, 0x3aa6c6], navy: [0x0f2a45, 0x1d4e72] })
+    .map(([k, [d, f]]) => [k, { deep: T(d), face: T(f) }]));
+  const colorSec = /[?&]debug=1/.test(window.location.search) ? Number(new URLSearchParams(window.location.search).get("colorsec")) || 0 : 0;
+  const baseDeep = new THREE.Color(), baseFace = new THREE.Color(), baseUTop = new THREE.Color(), baseUMid = new THREE.Color();
+  const lookDeep = new THREE.Color(), lookFace = new THREE.Color(), fromDeep = new THREE.Color(), fromFace = new THREE.Color(), tmpC = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
+  let duskK = 0, seaLook = Math.random() < 0.5 ? "ocean" : "teal", lookK = 1, lookT0 = 0, lookDur = 30, lookNext = performance.now() + 1000 * (colorSec || 120 + Math.random() * 120);
+  lookDeep.copy(LOOKS[seaLook].deep); lookFace.copy(LOOKS[seaLook].face);
+  function pickLook() {
+    const w = { ocean: 1, teal: 1, green: 1, navy: 1, turquoise: duskK < 0.5 && moodName !== "rough" && moodName !== "stormy" ? 0.7 : 0 };
+    if (moodName === "rough" || moodName === "stormy") { w.navy *= 3; w.teal *= 3; }
+    if (moodName === "peaceful") { w.ocean *= 3; w.turquoise *= 3; }
+    w[seaLook] = 0;
+    let r = Math.random() * Object.values(w).reduce((s, v) => s + v, 0);
+    for (const [k, v] of Object.entries(w)) if ((r -= v) <= 0) return k;
+    return "ocean";
+  }
+  function setLook(k) { fromDeep.copy(lookDeep); fromFace.copy(lookFace); seaLook = k; lookK = 0; lookT0 = performance.now(); lookDur = colorSec ? Math.min(30, colorSec / 2) : 30; }
+  function stepLook() {
+    const now = performance.now();
+    if (now > lookNext) { setLook(pickLook()); lookNext = now + 1000 * (colorSec || 120 + Math.random() * 120); }
+    if (lookK < 1) {
+      lookK = Math.min(1, (now - lookT0) / (lookDur * 1000));
+      const e = lookK * lookK * (3 - 2 * lookK);
+      lookDeep.lerpColors(fromDeep, LOOKS[seaLook].deep, e); lookFace.lerpColors(fromFace, LOOKS[seaLook].face, e);
+    }
+    const wu = waterMat.uniforms, dk = duskK * 0.6;
+    wu.cDeep.value.lerpColors(lookDeep, baseDeep, dk); wu.cFace.value.lerpColors(lookFace, baseFace, dk);
+    const ub = underBgMat.uniforms;
+    ub.cTop.value.copy(baseUTop).lerp(tmpC.copy(lookFace).lerp(WHITE, 0.12), 0.55 * (1 - dk));
+    ub.cMid.value.copy(baseUMid).lerp(tmpC.copy(lookDeep).lerp(WHITE, 0.08), 0.5 * (1 - dk));
+    fogU.color.copy(ub.cMid.value);
+  }
+  // Gentle visual shifts while reading a letter (sad/grieving dim + rain rings, joyful/hopeful more glitter, anxious choppy then smooth).
+  const lf = { dark: 0, glit: 0, chop: 0, rain: 0 }, lfT = { dark: 0, glit: 0, rain: 0 };
+  let chopT0 = -1;
+  function setLetterMood(e) {
+    lfT.dark = e === "sad" || e === "grieving" ? 1 : 0; lfT.rain = lfT.dark;
+    lfT.glit = e === "joyful" || e === "hopeful" ? 1 : 0;
+    chopT0 = e === "anxious" ? performance.now() : -1;
+  }
+  const ringGeo = new THREE.RingGeometry(0.8, 1, 32), rings = [];
+  ringGeo.rotateX(-Math.PI / 2); track(ringGeo);
+  function stepLetterFx(dt) {
+    const k = Math.min(1, dt * 0.8);
+    for (const key in lfT) lf[key] += (lfT[key] - lf[key]) * k;
+    const ct = chopT0 < 0 ? 1 : (performance.now() - chopT0) / 20000;
+    lf.chop += ((chopT0 < 0 || ct >= 1 ? 0 : 1 - ct * ct * (3 - 2 * ct)) - lf.chop) * Math.min(1, dt * 2);
+    if (lf.rain > 0.4 && rings.length < 14 && Math.random() < dt * 4 * lf.rain) {
+      const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xdbe7ee, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      m.userData.x = (Math.random() - 0.5) * 3; m.userData.z = -0.9 - Math.random() * 3; m.userData.age = 0;
+      scene.add(m); rings.push(m);
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i], u = r.userData; u.age += dt;
+      const s = 0.02 + u.age * 0.16; r.scale.set(s, 1, s);
+      r.position.set(u.x, wave(u.x, u.z, t).h + 0.004, u.z);
+      r.material.opacity = 0.45 * Math.max(0, 1 - u.age / 1.1) * Math.min(1, u.age * 10);
+      if (u.age > 1.1) { scene.remove(r); r.material.dispose(); rings.splice(i, 1); }
+    }
+  }
   let wxTo = MOOD_FX.calm, wxK = 1, wxDur = 0, wxT0 = 0, moodName = "calm";
   function setMood(name, secs = 20) {
     if (!MOOD_FX[name]) return;
@@ -557,8 +639,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   scene.add(sunGlow, sunHit);
   let sunHov = 0;
 
-  // ---------- Letter sequence (single timeline, reversible) ----------
-  const T_ = { flyEnd: 1.05, u0: 0.75, u1: 1.1, ti0: 1.05, ti1: 1.3, s0: 1.3, s1: 1.95, h0: 1.95, h1: 2.45, back1: 3.0, c0: 2.35, c1: 2.9, end: 3.0 };
+  // Ritual: arrive → twist cork → tip & slide → float to centre → untie twine → unroll. Each step plays itself; drags drive it.
+  const T_ = { flyEnd: 1.0, u0: 1.0, u1: 2.0, ti0: 2.0, ti1: 2.3, s0: 2.3, s1: 3.0, h0: 3.0, h1: 3.5, tw0: 3.5, tw1: 4.4, back1: 4.05, c0: 4.4, c1: 5.4, end: 5.4 };
+  const STAGES = [["arrive", 0, T_.flyEnd], ["cork", T_.u0, T_.u1], ["tip", T_.ti0, T_.s1], ["float", T_.h0, T_.h1], ["twine", T_.tw0, T_.tw1], ["unroll", T_.c0, T_.c1]];
+  const stageAt = (x) => STAGES.find(([, a, b]) => x < b - 1e-4) || ["open", T_.end, T_.end];
   const seg = (x, a, b) => THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
   const sm = (x) => x * x * (3 - 2 * x);
   const ease3 = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -576,22 +660,77 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     if (seq || !b || (canPick && !canPick())) return;
     hovered = null; sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default";
     const u = b.userData;
-    seq = { b, t: 0, dir: 1 };
+    seq = { b, t: 0, dir: 1, drag: null, hold: 0, stage: "" };
     onPick(u.letter, u.id);
     onSound?.("bottle-lift");
-    if (reduceMotion) { seq.t = T_.end; lastU = 1; onProgress(1); return; }
+    if (reduceMotion || instant?.()) { seq.t = T_.end; lastU = 1; onStage?.("open"); onProgress(1); if (reduceMotion) return; }
     scene.add(u.scroll);
     u.scrollMats.forEach((mt) => { mt.transparent = true; mt.opacity = 1; mt.needsUpdate = true; });
   };
+  // Skip: jump straight to the open letter.
+  const skip = () => { if (seq && seq.dir > 0) { seq.t = T_.end; seq.drag = null; } };
+  const advance = (k) => { if (seq && seq.dir > 0 && seq.stage === k) { const s = STAGES.find((x) => x[0] === k); seq.t = Math.max(seq.t, s[1] + (s[2] - s[1]) * 0.6); } };
+  const ritualDown = (e) => {
+    if (!seq || seq.dir < 0 || reduceMotion || !["cork", "tip", "unroll", "twine"].includes(seq.stage)) return;
+    if (e.target.closest?.("button, a, [data-no-ritual]")) return;
+    seq.drag = { x: e.clientX, y: e.clientY, moved: 0 };
+  };
+  let lastSqueak = 0;
+  const ritualMove = (e) => {
+    const d = seq?.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
+    const [k, a, b] = stageAt(seq.t), len = b - a;
+    let inc = 0;
+    if (k === "cork") {
+      inc = ((Math.abs(dx) + Math.max(0, -dy)) / 260) * len;
+      const now = performance.now(); if (inc > 0 && now - lastSqueak > 260) { lastSqueak = now; onSound?.("cork-close", 0.12); }
+    } else if (k === "tip") inc = (Math.max(0, dy) / 220) * len;
+    else if (k === "unroll") {
+      inc = (dx / (window.innerWidth * 0.45)) * len * (seq.unrollDir || (seq.unrollDir = Math.sign(dx) || 1));
+      const now = performance.now(); if (Math.abs(inc) > 0.002 && now - lastSqueak > Math.max(120, 420 - Math.abs(dx) * 12)) { lastSqueak = now; onSound?.("paper-slide", 0.18); }
+    }
+    else if (k === "twine" && d.moved > 18) { advance("twine"); seq.drag = null; return; }
+    seq.t = THREE.MathUtils.clamp(seq.t + inc, a, b);
+  };
+  const ritualUp = () => {
+    const d = seq?.drag;
+    if (!d) return;
+    seq.drag = null;
+    const [k, a, b] = stageAt(seq.t);
+    if (k === "twine") advance("twine");
+    if (k === "unroll" && d.moved > 6 && (seq.t - a) / (b - a) < 0.5) { seq.t = Math.max(a, seq.t - 0.12); seq.hold = 0.9; }
+  };
+  window.addEventListener("pointerdown", ritualDown);
+  window.addEventListener("pointermove", ritualMove);
+  window.addEventListener("pointerup", ritualUp);
+  window.addEventListener("pointercancel", ritualUp);
+  const drips = [];
+  const dripGeo = new THREE.SphereGeometry(0.006, 6, 4), dripMat = new THREE.MeshBasicMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.85, fog: false });
+  const sandMat = new THREE.MeshBasicMaterial({ color: 0xd8c193, fog: false });
+  track(dripGeo); track(dripMat); track(sandMat);
+  function spawnDrop(p, sand) {
+    const d = new THREE.Mesh(dripGeo, sand ? sandMat : dripMat);
+    d.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * (sand ? 0.02 : 0.12), -0.02, (Math.random() - 0.5) * 0.03));
+    d.scale.setScalar(sand ? 0.45 + Math.random() * 0.4 : 0.7 + Math.random() * 0.6);
+    d.userData.vy = sand ? -0.05 : 0; d.userData.vx = sand ? (Math.random() - 0.5) * 0.05 : 0; d.userData.life = sand ? 1.4 : 1.2;
+    scene.add(d); drips.push(d);
+  }
+  function stepDrips(dt) {
+    for (let i = drips.length - 1; i >= 0; i--) {
+      const d = drips[i], u = d.userData; u.life -= dt; u.vy -= 4.5 * dt; d.position.y += u.vy * dt; d.position.x += u.vx * dt;
+      if (u.life <= 0 || d.position.y < -0.6) { scene.remove(d); drips.splice(i, 1); }
+    }
+  }
   function finishSeq() {
     const u = seq.b.userData;
     if (!reduceMotion) {
       u.g.add(u.scroll);
       u.scroll.position.set(0, 0, 0); u.scroll.quaternion.identity(); u.scroll.scale.set(1, 1, 1); u.scroll.visible = true;
       u.scrollMats.forEach((mt) => { mt.transparent = false; mt.opacity = 1; mt.needsUpdate = true; });
-      u.cork.position.set(0, u.corkY, 0); u.cork.rotation.y = 0;
+      u.cork.position.set(0, u.corkY, 0); u.cork.rotation.y = 0; u.mat.roughness = 0.03;
     }
-    u.read = true; if (u.letter) u.letter.read = true; seq = null; lastU = -1;
+    u.read = true; if (u.letter) u.letter.read = true; seq = null; lastU = -1; onStage?.(null, 0);
     onSound?.("bottle-splash");
     onProgress(0); onClosed();
   }
@@ -634,6 +773,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     setRay(e);
     const b = hitBottle();
     if (b) { pick(b); return; }
+    const c = creatures.tap(raycaster);
+    if (c && c !== true && !c.userData.leaving) { pick(c); return; }
+    if (c) return;
     if (!trans && raycaster.intersectObject(sunHit).length) {
       switchTo(NEXT[current] || "day");
       sunHover = false; tipEl.classList.remove("on"); canvas.style.cursor = "default";
@@ -676,8 +818,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     b.quaternion.slerp(qFace, e);
     u.g.rotation.z = L(u.g.rotation.z, Math.PI / 2, e);
     const c = x < T_.h0 ? sm(seg(x, T_.u0, T_.u1)) : 1 - sm(seg(x, T_.h0, T_.h0 + 0.45));
-    u.cork.position.set(0.075 * c * c, u.corkY + 0.08 * c, 0);
-    u.cork.rotation.y = c * 2.4;
+    const pop = x >= T_.u1 && x < T_.h0 ? 0.03 : 0;
+    u.cork.position.set(0.075 * c * c + pop, u.corkY + 0.08 * c + pop, 0);
+    u.cork.rotation.y = c * 5.5;
+    u.mat.roughness = 0.03 + 0.22 * e;
   }
   function poseScroll() {
     const u = seq.b.userData, x = seq.t, s = u.scroll;
@@ -808,7 +952,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   function render() {
     const Lv = LEVELS[level];
     // pass 1: above water -> aboveRT
-    waterMat.uniforms.glitter.value = glitterAmt * Lv.glitter;
+    waterMat.uniforms.glitter.value = glitterAmt * Lv.glitter * (1 + 0.6 * lf.glit);
     const B = bottles.BK;
     B.bkRimDir.value.copy(sun).transformDirection(camera.matrixWorldInverse);
     B.bkUnder.value = 0;
@@ -846,13 +990,17 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     pendingLevel = -1;
     t += dt * SPEED;
     stepMood();
+    stepLetterFx(Math.min(rawDt, 0.1));
+    stepLook();
     const gust = wx.gust * Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.077 + 1.3));
-    sea.scale = baseScale * wx.scale; sea.q = wx.q;
+    sea.scale = baseScale * wx.scale * (1 + 0.35 * lf.chop); sea.q = wx.q;
     const wu = waterMat.uniforms;
-    wu.waveScale.value = sea.scale; wu.farCap.value = baseScale * 1.15; wu.waveQ.value = wx.q; wu.foamAmt.value = wx.foam * (1 + 0.5 * gust); wu.nStr.value = wx.nStr * (1 + 0.6 * gust);
+    wu.waveScale.value = sea.scale; wu.farCap.value = baseScale * 1.15; wu.waveQ.value = wx.q; wu.foamAmt.value = wx.foam * (1 + 0.5 * gust) + 0.25 * lf.chop; wu.nStr.value = wx.nStr * (1 + 0.6 * gust + 0.6 * lf.chop);
     cloudT += dt * SPEED * (reduceMotion ? 0.3 : 1) * wx.drift;
     overlayMat.uniforms.cloudT.value = cloudT; overlayMat.uniforms.cloudAmt.value = Math.min(1, baseCloud + wx.cloud);
-    compMat.uniforms.storm.value = wx.dark;
+    compMat.uniforms.storm.value = Math.min(1, wx.dark + 0.35 * lf.dark);
+    compMat.uniforms.exposure.value = EXPOSURE * (1 + 0.07 * lf.glit);
+    compMat.uniforms.starAmt.value = isMobile || level >= 3 ? 0 : 1;
     rippleT += dt * SPEED * sea.ripple * wx.ripple * (1 + 0.8 * gust);
     waterMat.uniforms.time.value = t; waterMat.uniforms.rippleTime.value = rippleT;
     stepTransition(dt);
@@ -874,14 +1022,23 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
 
     if (seq && !reduceMotion) {
       const pt = seq.t;
-      seq.t = THREE.MathUtils.clamp(seq.t + dt * seq.dir * (seq.dir > 0 ? 1 : 1.15), 0, T_.end);
+      const rdt = Math.min(rawDt, 0.2);
+      if (seq.dir < 0) seq.t = Math.max(0, seq.t - rdt * 1.5);
+      else if (seq.hold > 0) seq.hold -= rdt;
+      else if (!seq.drag) seq.t = Math.min(T_.end, seq.t + rdt);
       if (seq.dir > 0) {
-        if (pt < T_.u0 && seq.t >= T_.u0) onSound?.("cork-pop");
+        if (pt < T_.u1 && seq.t >= T_.u1) { onSound?.("cork-pop"); navigator.vibrate?.(15); }
         if (pt < T_.s0 && seq.t >= T_.s0) onSound?.("paper-slide");
-      } else if (pt > T_.u0 && seq.t <= T_.u0) onSound?.("cork-close");
+        if (pt < T_.s1 - 0.05 && seq.t >= T_.s1 - 0.05) for (let i = 0; i < 14; i++) spawnDrop(seq.b.userData.scroll.position, true);
+        if (seq.t > 0.25 && seq.t < 1.8 && Math.random() < dt * 9) spawnDrop(seq.b.position, false);
+      } else if (pt > T_.u1 && seq.t <= T_.u1) onSound?.("cork-close");
+      const st = stageAt(seq.t)[0];
+      if (st !== seq.stage) { seq.stage = st; onStage?.(st, seq.dir); }
     }
+    stepDrips(dt);
     moveArrivals(dt);
     updateBottles(dt);
+    creatures.update(Math.min(rawDt, 0.25), t, { dusk: current === "dusk", storm: wx.dark, busy: !!seq });
     showArrivals();
     if (seq && !reduceMotion) {
       poseScroll();
@@ -917,6 +1074,20 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     switchTo,
     setMood,
     moodInfo: () => ({ mood: moodName, k: wxK, ...wx }),
+    creature: (k) => creatures.force(k),
+    skip,
+    advance,
+    // Screen position (px) of the middle of the rolled scroll, where the twine is tied.
+    twinePoint() {
+      if (!seq) return null;
+      const s = seq.b.userData.scroll, v = s.localToWorld(new THREE.Vector3(0, SCROLL_H / 2, 0)).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+    },
+    creatureInfo: () => creatures.info(),
+    setLetterMood,
+    setLook: (k) => LOOKS[k] && setLook(k),
+    lookInfo: () => ({ look: seaLook, k: lookK, deep: "#" + lookDeep.clone().convertLinearToSRGB().getHexString() }),
+    letterFx: () => ({ ...lf, rings: rings.length }),
     setMode(m) { mode = m; },
     setQuality(m) {
       const nm = m === "low" ? "light" : m;
@@ -953,6 +1124,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       if (window.__ocean) delete window.__ocean;
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("click", onClick);
+      window.removeEventListener("pointerdown", ritualDown); window.removeEventListener("pointermove", ritualMove); window.removeEventListener("pointerup", ritualUp); window.removeEventListener("pointercancel", ritualUp);
       canvas.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointermove", onWinMove, true);
       window.removeEventListener("resize", onResize);

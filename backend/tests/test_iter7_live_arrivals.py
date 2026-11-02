@@ -57,7 +57,7 @@ class TestOceanNew:
         ids = [x["id"] for x in d["letters"]]
         assert ctx["letter"]["id"] in ids
         for x in d["letters"]:
-            assert set(x.keys()) == {"id", "category", "created_at", "read"}
+            assert set(x.keys()) - {"emotion"} == {"id", "category", "created_at", "read"}
             assert x["read"] is False
             assert x["created_at"] > ctx["since"]
         cs = [x["created_at"] for x in d["letters"]]
@@ -114,7 +114,7 @@ class TestOceanList:
         d = r.json()
         assert 0 < len(d) <= 120
         for x in d:
-            assert set(x.keys()) == {"id", "category", "created_at", "read"}
+            assert set(x.keys()) - {"emotion"} == {"id", "category", "created_at", "read"}
         assert len({x["id"] for x in d}) == len(d), "duplicate ids"
         head = d[:10]
         assert all(x["read"] is False for x in head)

@@ -9,6 +9,7 @@ import { hourFor, periodOf } from "@/lib/environment";
 import FallbackOcean from "@/components/FallbackOcean";
 import { sound } from "@/lib/sound";
 import { seaMood } from "@/lib/seaMood";
+import { useStamps } from "@/lib/stampBook";
 import { SoundButton } from "@/components/SoundButton";
 import { AppNav } from "@/components/Nav";
 import HomeOcean from "@/home/HomeOcean";
@@ -24,6 +25,7 @@ import Settings from "@/pages/Settings";
 import Safety from "@/pages/Safety";
 import About from "@/pages/About";
 import StampSheet from "@/pages/StampSheet";
+import MapPage from "@/pages/MapPage";
 import Moderation from "@/pages/Moderation";
 
 function useEnvironmentClock() {
@@ -49,8 +51,8 @@ function useReducedMotionClass() {
 }
 
 function useSoundBoot() {
-  const { soundOn, volume, ambientOn, effectsOn, musicOn, seaMood: moodPref } = useStore((s) => s.prefs);
-  useEffect(() => { sound.setPrefs({ enabled: soundOn, volume, ambient: ambientOn, effects: effectsOn, music: musicOn }); }, [soundOn, volume, ambientOn, effectsOn, musicOn]);
+  const { soundOn, volume, ambientOn, effectsOn, musicOn, moodFollow, seaMood: moodPref } = useStore((s) => s.prefs);
+  useEffect(() => { sound.setPrefs({ enabled: soundOn, volume, ambient: ambientOn, effects: effectsOn, music: musicOn, moodFollow: moodFollow !== false }); }, [soundOn, volume, ambientOn, effectsOn, musicOn, moodFollow]);
   useEffect(() => { seaMood.setPref(moodPref || "changing"); }, [moodPref]);
   useEffect(() => {
     const start = () => sound.start();
@@ -66,6 +68,8 @@ function useIdentityAndCounts() {
   const setCounts = useStore((s) => s.setCounts);
   const latest = useRef(undefined);
   useEffect(() => { ensureIdentity().then(setMe).catch((e) => toast.error(e?.response?.status === 429 ? "The ocean is busy right now. Please try again in a few minutes." : "Could not reach the ocean. Please refresh.")); }, [setMe]);
+  const meId = useStore((s) => s.me?.stranger_id);
+  useEffect(() => { if (meId) useStamps.getState().sync(); }, [meId]);
   useEffect(() => {
     if (!me) return;
     const poll = async () => {
@@ -124,6 +128,7 @@ function Shell() {
             <Route path="/safety" element={<Safety />} />
             <Route path="/about" element={<About />} />
             <Route path="/stamp-sheet" element={<StampSheet />} />
+            <Route path="/map" element={<MapPage />} />
             <Route path="/moderation" element={<Moderation />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

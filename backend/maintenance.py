@@ -34,6 +34,7 @@ async def purge_test_data(db, dry=False):
         ("saves", db.saved, {"letter_id": {"$in": lids}}),
         ("reactions", db.reactions, {"letter_id": {"$in": lids}}),
         ("reads", db.reads, {"letter_id": {"$in": lids}}),
+        ("stamps", db.stamps, {"letter_id": {"$in": lids}}),
         ("reports", db.reports, {"$or": [{"target_id": {"$in": lids + cids}}, {"reason": TEST_RX}, {"details": TEST_RX}]}),
         ("notifications", db.notifications, {"$or": notif_or}),
     ]
@@ -54,7 +55,7 @@ async def purge_test_data(db, dry=False):
         ):
             removed.append(uid)
     if removed and not dry:
-        for col, field in [(db.notifications, "user_id"), (db.saved, "user_id"), (db.reactions, "user_id"), (db.reads, "user_id")]:
+        for col, field in [(db.notifications, "user_id"), (db.saved, "user_id"), (db.reactions, "user_id"), (db.reads, "user_id"), (db.stamps, "user_id")]:
             await col.delete_many({field: {"$in": removed}})
         await db.blocks.delete_many({"$or": [{"user_id": {"$in": removed}}, {"blocked_id": {"$in": removed}}]})
         await db.users.delete_many({"id": {"$in": removed}})

@@ -189,6 +189,18 @@ function Environment() {
           <Opt k="seaMood" v="calm" label="Always calm" testid="sea-mood-calm" />
         </div>
       </Card>
+      <Card title="Opening letters" desc="Each bottle opens as a small ritual: cork, scroll, twine and paper. It plays on its own if you just watch.">
+        <div className="space-y-4">
+          <label className="flex items-center justify-between gap-4">
+            <span><span className="block text-sm">Always open letters instantly</span><span className="block text-xs text-[#9CB8C5]">Skip the ritual and go straight to the letter.</span></span>
+            <Switch data-testid="settings-instant-open" checked={!!prefs.instantOpen} onCheckedChange={(v) => setPrefs({ instantOpen: v })} />
+          </label>
+          <label className="flex items-center justify-between gap-4">
+            <span><span className="block text-sm">Ocean follows the letter's mood</span><span className="block text-xs text-[#9CB8C5]">The sea's sound and light shift gently with the feeling of the letter you're reading.</span></span>
+            <Switch data-testid="settings-mood-follow" checked={prefs.moodFollow !== false} onCheckedChange={(v) => setPrefs({ moodFollow: v })} />
+          </label>
+        </div>
+      </Card>
       <Card title="Visual quality" desc="Auto adjusts to how smoothly the ocean runs on your device. Light is easier on phones and batteries.">
         <div className="flex flex-wrap gap-2" data-testid="settings-quality-select">
           <Opt k="quality" v="auto" label="Auto" testid="quality-auto" />
