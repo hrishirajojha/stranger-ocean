@@ -169,7 +169,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
       time: { value: 0 }, rippleTime: { value: 0 }, waveScale: { value: 1 }, normalSampler: { value: makeNormalMap(256) },
       sunDir: { value: new THREE.Vector3() }, cHor: CU(), cPath: CU(), pathAmt: { value: 0 }, glitter: { value: 1 },
-      cTrough: CU(), cFace: CU(), cDeep: CU(), cTeal: CU(), cGreen: CU(), cRefl: CU(), cGlint: CU(),
+      uGA: { value: 0.1 }, cTrough: CU(), cFace: CU(), cDeep: CU(), cTeal: CU(), cGreen: CU(), cRefl: CU(), cGlint: CU(),
     }),
     vertexShader: `
       uniform float time; ${SWELL_GLSL}
@@ -185,7 +185,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D normalSampler; uniform float rippleTime, pathAmt, glitter, time;
+      uniform sampler2D normalSampler; uniform float rippleTime, pathAmt, glitter, time, uGA;
       uniform vec3 sunDir, cHor, cPath, cTrough, cFace, cDeep, cTeal, cGreen, cRefl, cGlint;
       varying vec3 vWorld; varying vec3 vN; varying float vH;
       #include <fog_pars_fragment>
@@ -193,9 +193,9 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
       float hash2(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float glint(vec3 V, vec3 n, vec2 uv, float amt){
+      float glint(vec3 V, vec2 sl, vec2 uv, float amt){
         vec2 d = nm(uv);
-        vec3 ng = normalize(n + vec3(d.x, 0.0, d.y) * amt);
+        vec3 ng = normalize(vec3(sl.x - d.x * amt, 1.0, sl.y - d.y * amt));
         return pow(max(dot(reflect(V, ng), sunDir), 0.0), 550.0);
       }
       void main(){
@@ -225,9 +225,10 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
         if (glitter > 0.0) {
           float stretch = mix(2.2, 3.2, smoothstep(5.0, 120.0, dist));
           vec2 q = vec2(vWorld.x / stretch, vWorld.z);
-          float s1 = glint(V, n, q * 2.6 + vec2(rippleTime * 0.07, -rippleTime * 0.05), 0.4);
-          float s2 = glint(V, n, q * 1.1 + vec2(-rippleTime * 0.045, rippleTime * 0.035), 0.3) * 0.8;
-          float s3 = glint(V, n, q * 0.45 + vec2(rippleTime * 0.02, rippleTime * 0.03), 0.25) * 1.6 * (1.0 - smoothstep(4.0, 14.0, dist));
+          vec2 sl = vec2(wn.x / wn.y, wn.z / wn.y) - dn * 0.06 * fade;
+          float s1 = glint(V, sl, q * 2.6 + vec2(rippleTime * 0.07, -rippleTime * 0.05), uGA);
+          float s2 = glint(V, sl, q * 1.1 + vec2(-rippleTime * 0.045, rippleTime * 0.035), uGA * 0.8) * 0.8;
+          float s3 = glint(V, sl, q * 0.45 + vec2(rippleTime * 0.02, rippleTime * 0.03), uGA * 0.6) * 1.6 * (1.0 - smoothstep(4.0, 14.0, dist));
           float band = 0.35 + 0.65 * pow(max(dot(normalize(V.xz), sxz), 0.0), 2.0);
           float face = smoothstep(-0.2, 0.25, vH) * (0.6 + 0.4 * smoothstep(-0.2, 0.3, toSun));
           float gl = (s1 + s2 + s3) * 1.4 * face * band * (1.0 - smoothstep(60.0, 420.0, dist));
@@ -874,7 +875,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   }
   applyLevel(startLevel());
   raf = requestAnimationFrame(frame);
-  if (/[?&]debug=1/.test(window.location.search)) window.__ocean = { level: () => level, sample: (pts) => new Promise((res) => { sampleReq = { pts, res }; }) };
+  if (/[?&]debug=1/.test(window.location.search)) window.__ocean = { water: waterMat.uniforms, level: () => level, sample: (pts) => new Promise((res) => { sampleReq = { pts, res }; }) };
 
   return {
     switchTo,
