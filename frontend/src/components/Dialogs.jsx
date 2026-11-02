@@ -41,7 +41,7 @@ export function ReportDialog({ open, onOpenChange, url, title = "Report this let
   );
 }
 
-export function ReplyDialog({ open, onOpenChange, letter }) {
+export function ReplyDialog({ open, onOpenChange, letter, onSent }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [care, setCare] = useState(null);
@@ -53,7 +53,7 @@ export function ReplyDialog({ open, onOpenChange, letter }) {
       toast.success("Your reply is drifting toward them.", {
         description: data.demo_author ? "This is a demo letter, its author is a sample account and may never answer." : "If they accept, a private conversation will open.",
       });
-      setText(""); onOpenChange(false);
+      setText(""); onOpenChange(false); onSent?.();
     } catch (e) { const c = careCode(e); if (c) setCare(c); else toast.error(errMsg(e)); }
     setBusy(false);
   };

@@ -34,7 +34,7 @@ function Actions({ letter, onReply, onToggle, onReport, onBlock, onNext }) {
     <div className="flex flex-wrap items-center gap-3" data-testid="letter-actions">
       {letter.is_mine ? <span className="ho-btn ho-btn-text" data-testid="letter-is-mine">This is your letter, floating out there.</span> : (
         <>
-          <button type="button" onClick={onReply} className="ho-btn ho-btn-fill" data-testid="letter-reply-button">Reply</button>
+          <button type="button" onClick={onReply} disabled={letter.replied} className="ho-btn ho-btn-fill disabled:opacity-60" data-testid="letter-reply-button">{letter.replied ? "Reply sent" : "Reply"}</button>
           <button type="button" onClick={() => onToggle("save")} className="ho-btn ho-btn-line" aria-pressed={!!letter.saved} data-testid="letter-save-button">
             {letter.saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}{letter.saved ? "Saved" : "Save"}
           </button>
@@ -113,7 +113,7 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
         </div>
       </motion.article>
       {onNext && <p className="md:hidden text-center text-[11px] text-[#F8F5EF]/70 mt-2">Swipe the letter to discover another</p>}
-      <ReplyDialog open={reply} onOpenChange={setReply} letter={letter} />
+      <ReplyDialog open={reply} onOpenChange={setReply} letter={letter} onSent={() => onChange?.({ ...letter, replied: true })} />
       <ReportDialog open={report} onOpenChange={setReport} url={`/letters/${letter.id}/report`} onDone={onRemoved} />
     </motion.div>
   );

@@ -206,9 +206,10 @@ async def letter_out(doc, uid, authors=None):
         num = a["stranger_number"] if a else 0
     saved = await db.saved.find_one({"user_id": uid, "letter_id": doc["id"]})
     touched = await db.reactions.find_one({"user_id": uid, "letter_id": doc["id"]})
+    replied = await db.conversations.find_one({"letter_id": doc["id"], "requester_id": uid, "status": {"$in": ["pending", "active"]}}, {"_id": 1})
     return {"id": doc["id"], "title": doc.get("title", ""), "content": doc["content"], "category": doc.get("category"),
             "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False), "country": doc.get("country") or "SEA",
-            "emotion": doc.get("emotion"), "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
+            "emotion": doc.get("emotion"), "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched), "replied": bool(replied),
             "status": doc["status"] if doc["author_id"] == uid else None}
 
 
