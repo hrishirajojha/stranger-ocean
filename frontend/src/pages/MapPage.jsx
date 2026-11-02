@@ -31,7 +31,7 @@ function usePanZoom(svgRef, onHint) {
   const animateTo = (target, ms = 300) => {
     cancelAnimationFrame(anim.current);
     const from = vr.current, to = clampV(target), t0 = performance.now();
-    const step = (now) => { const u = Math.min(1, (now - t0) / ms), e = ease(u); set({ k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); if (u < 1) anim.current = requestAnimationFrame(step); };
+    const step = (now) => { const u = Math.min(1, Math.max(0, (now - t0) / ms)), e = ease(u); set({ k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); if (u < 1) anim.current = requestAnimationFrame(step); };
     anim.current = requestAnimationFrame(step);
   };
   const zoomAround = (p, f, o = vr.current) => { const k = Math.min(8, Math.max(1, o.k * f)), r = k / o.k; return { k, x: p[0] - (p[0] - o.x) * r, y: p[1] - (p[1] - o.y) * r }; };
@@ -46,8 +46,9 @@ function usePanZoom(svgRef, onHint) {
     };
     const touch = (e) => { if (e.touches.length >= 2) e.preventDefault(); };
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("touchmove", touch, { passive: false });
-    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchmove", touch); cancelAnimationFrame(anim.current); };
+    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchmove", touch); };
   });
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
   const bind = {
     onPointerDown: (e) => {
       pts.current.set(e.pointerId, { p: toSvg(e.clientX, e.clientY), type: e.pointerType }); last.current = null;
@@ -90,7 +91,7 @@ const HINTS = { wheel: `Use ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘"
 function WorldMap({ book, onCountry }) {
   const [atlas, setAtlas] = useState(null);
   const [hint, setHint] = useState(null);
-  const svgRef = useRef(null), hintT = useRef(0);
+  const svgRef = useRef(null), hintT = useRef(0), frameRef = useRef(null), tipRef = useRef(null), tipS = useRef({ key: null, t: 0 });
   const showHint = (kind) => {
     const k = `lts_map_hint_${kind}`; if (localStorage.getItem(k)) return;
     localStorage.setItem(k, "1"); setHint(HINTS[kind]); clearTimeout(hintT.current); hintT.current = setTimeout(() => setHint(null), 3200);
@@ -104,11 +105,42 @@ function WorldMap({ book, onCountry }) {
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-key]");
     const f = el && atlas?.features.find((x) => x.key === el.dataset.key);
     if (f && got[f.iso]) { focus(f.c, 2.6); onCountry(got[f.iso]); }
+    else if (f && e.pointerType !== "mouse") { showTip(f, e, true); clearTimeout(tipS.current.t); tipS.current.t = setTimeout(hideTip, 2000); }
+  };
+  const byKey = useMemo(() => new Map((atlas?.features || []).map((f) => [f.key, f])), [atlas]);
+  const placeTip = (e, above) => {
+    const el = tipRef.current, fr = frameRef.current?.getBoundingClientRect(); if (!el || !fr) return;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let x = e.clientX - fr.left + 14, y = e.clientY - fr.top + 16;
+    if (above) { x = e.clientX - fr.left - w / 2; y = e.clientY - fr.top - h - 14; }
+    if (x + w > fr.width - 6) x = e.clientX - fr.left - w - 14;
+    if (y + h > fr.height - 6) y = e.clientY - fr.top - h - 12;
+    el.style.transform = `translate(${Math.max(6, Math.min(fr.width - w - 6, x))}px, ${Math.max(6, Math.min(fr.height - h - 6, y))}px)`;
+  };
+  const showTip = (f, e, above = false) => {
+    const el = tipRef.current; if (!el) return;
+    const n = got[f.iso]?.count || 0;
+    el.children[0].textContent = f.iso ? countryName(f.iso) : f.name;
+    el.children[1].textContent = n ? `${n} ${n === 1 ? "stamp" : "stamps"}` : "Not yet collected";
+    placeTip(e, above); el.classList.add("on");
+  };
+  const hideTip = () => { clearTimeout(tipS.current.t); tipS.current.key = null; tipRef.current?.classList.remove("on"); };
+  const hover = (e) => {
+    bind.onPointerMove(e);
+    if (e.pointerType !== "mouse") return;
+    if (e.buttons) { hideTip(); return; }
+    const k = e.target.closest?.("[data-key]")?.dataset.key, f = k && byKey.get(k);
+    if (!f) { if (tipS.current.key) hideTip(); return; }
+    tipS.current.last = { clientX: e.clientX, clientY: e.clientY };
+    if (tipS.current.key !== k) {
+      hideTip(); tipS.current.key = k;
+      tipS.current.t = setTimeout(() => tipS.current.key === k && showTip(f, tipS.current.last), 80);
+    } else if (tipRef.current?.classList.contains("on")) placeTip(e);
   };
   const sw = (n) => n / v.k;
   return (
-    <div className="map-frame relative" data-testid="stamp-map">
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerUp={up} role="img" aria-label="World map of the stamps you've collected">
+    <div ref={frameRef} className="map-frame relative" data-testid="stamp-map">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerMove={hover} onPointerLeave={hideTip} onPointerUp={up} role="img" aria-label="World map of the stamps you've collected">
         <defs>
           <filter id="mapGrain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="5" /><feColorMatrix values="0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0 0.2 0 0 0 -1.2 0.5" /></filter>
         </defs>
@@ -139,6 +171,7 @@ function WorldMap({ book, onCountry }) {
         <button type="button" onClick={reset} aria-label="Reset view" title="Reset view" data-testid="map-reset"><Globe className="w-4 h-4" /></button>
       </div>
       {hint && <p className="map-hint" data-testid="map-gesture-hint">{hint}</p>}
+      <div ref={tipRef} className="map-label" aria-hidden data-testid="map-hover-label"><b /><span /></div>
     </div>
   );
 }

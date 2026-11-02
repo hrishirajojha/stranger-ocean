@@ -74,3 +74,12 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - P2: Bottle-release animation on the ocean after writing a letter.
 - P2: Let the "Graphics quality" setting control the scene's resolution.
 - Test-data hygiene (Oct 2026): `backend/maintenance.py` holds `purge_test_data`, which matches `\btest` (case-insensitive) or `is_test`, deletes everything linked, and is shared by the CLI script, the moderator endpoint and a one-time startup migration (`migrations` _id `purge_test_data_2026_10`). `is_test` comes from the X-Test-Run header or the frontend's lts_test=1 flag, and `eligible_filter` hides `is_test` letters from non-test users. Pytest runs on an isolated `_test` DB through conftest.py.
+
+## Nov 2026 updates (this fork)
+- Universal postcard everywhere; audio files that fail to load are skipped quietly (console.warn).
+- Water: subtle THREE.Points sparkle layer (200/80, Settings "Water sparkle: Subtle/Off", prefs.waterSparkle) + per-facet GGX glitter path in the water shader (3 fine normal layers faded by fwidth, stochastic glint cells, Fresnel sky + 15% cloud reflection), trough darkening; sun = HDR core + halo (blooms). White fog patches removed (water fog -> sea-horizon colour, sharp foam only).
+- Creatures (creatures.js): CC0 Grab3D photoreal dolphin, sea turtle (surfacing + underwater glide), jellyfish; Draco+WebP hi/lo GLBs in /public/models, lazy-loaded, vertex-shader animation, spray/ripples/contact shadow, wet gloss. Gull/whale/fish removed (no realistic free gull without Sketchfab token; user skipped token). Credits on About. Debug: __oceanApi.creature(kind,{at,x,z,...}), creatureFreeze(bool).
+- Map: no popups; uncollected countries only hover-highlight; collected country/pin click -> gentle zoom toward it, scroll to album, glow, open detail. Zoom controls (+, −, globe reset), Ctrl/⌘+wheel zoom only (plain wheel scrolls page, one-time hint), touch: one finger scrolls page, two fingers pan/pinch (one-time hint), double-click/tap zoom, bounded 1–8×, 300 ms eased.
+- Map nav badge = stamps since last Map visit; GET/POST /api/stamps/seen (users.stamps_seen_at).
+- Page spacing: AppNav measures its height into --nav-h; .page-top = nav + 24px.
+- Sun discovery: first-visit hint (4 s, halo pulses twice, note+arrow, 10 s, once), reminder pulse on visits 2–3 after 30 s if never tapped (lts_visits, lts_sun_tapped), hover label, time-of-day word after tap, sun hit area ~3× disc; About + Settings tips. Fixed a long-standing unclosed `.ho-arrive` CSS rule that had swallowed the sun-hint styles.
