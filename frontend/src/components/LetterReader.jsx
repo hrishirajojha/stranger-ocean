@@ -34,7 +34,7 @@ function Actions({ letter, onReply, onToggle, onReport, onBlock, onNext }) {
     <div className="flex flex-wrap items-center gap-3" data-testid="letter-actions">
       {letter.is_mine ? <span className="ho-btn ho-btn-text" data-testid="letter-is-mine">This is your letter, floating out there.</span> : (
         <>
-          <button type="button" onClick={onReply} disabled={letter.replied} className="ho-btn ho-btn-fill disabled:opacity-60" data-testid="letter-reply-button">{letter.replied ? "Reply sent" : "Reply"}</button>
+          <button type="button" onClick={onReply} disabled={letter.replied} className="ho-btn ho-btn-fill disabled:opacity-60" data-testid="letter-reply-button">{letter.replied ? "Replied" : "Reply"}</button>
           <button type="button" onClick={() => onToggle("save")} className="ho-btn ho-btn-line" aria-pressed={!!letter.saved} data-testid="letter-save-button">
             {letter.saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}{letter.saved ? "Saved" : "Save"}
           </button>

@@ -426,7 +426,12 @@ body[data-reading="true"] .sun-hint { display: none; }
 .map-zoom button:hover:not(:disabled) { background: rgba(120,95,60,0.1); }
 .map-zoom button:disabled { opacity: 0.35; }
 .map-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(47,42,36,0.82); color: #f4ecdb; font-size: 13px; white-space: nowrap; pointer-events: none; animation: mapPopIn .2s ease-out both; }
-@media (max-width: 640px) { .map-zoom button { width: 40px; height: 40px; } }
+@media (max-width: 640px) {
+  .map-zoom { position: static; flex-direction: row; justify-content: flex-end; gap: 0; border: 0; border-top: 1px solid #c9b896; border-radius: 0; box-shadow: none; }
+  .map-zoom button { width: 44px; height: 40px; }
+  .map-zoom button + button { border-top: 0; border-left: 1px solid #e0d3b8; }
+  .map-hint { bottom: 52px; }
+}
 .map-land:hover { filter: brightness(0.94) saturate(1.1); }
 .map-pop { position: absolute; z-index: 5; min-width: 150px; max-width: 240px; padding: 10px 30px 10px 14px; background: #fbf7ee; border: 1px solid #c9b896; border-radius: 6px; box-shadow: 0 8px 20px -6px rgba(60,40,20,0.4); color: #3b3026;
   transform: translate(var(--shift), calc(-100% - 14px)); animation: mapPopIn .15s ease-out both; transform-origin: var(--arrow) 100%; }

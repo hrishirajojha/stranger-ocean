@@ -30,7 +30,7 @@ const isSheet = () => window.matchMedia("(max-width: 640px)").matches;
 function CardActions({ letter, onReply, onSave, onClose }) {
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="home-letter-actions">
-      {!letter.is_mine && <button type="button" onClick={onReply} disabled={letter.replied} className="ho-btn ho-btn-fill disabled:opacity-60" data-testid="home-letter-reply">{letter.replied ? "Reply sent" : "Reply"}</button>}
+      {!letter.is_mine && <button type="button" onClick={onReply} disabled={letter.replied} className="ho-btn ho-btn-fill disabled:opacity-60" data-testid="home-letter-reply">{letter.replied ? "Replied" : "Reply"}</button>}
       {!letter.is_mine && (
         <button type="button" onClick={onSave} className="ho-btn ho-btn-line" aria-pressed={!!letter.saved} data-testid="home-letter-save">
           {letter.saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}{letter.saved ? "Saved" : "Save"}

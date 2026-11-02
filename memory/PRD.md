@@ -83,3 +83,10 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - Map nav badge = stamps since last Map visit; GET/POST /api/stamps/seen (users.stamps_seen_at).
 - Page spacing: AppNav measures its height into --nav-h; .page-top = nav + 24px.
 - Sun discovery: first-visit hint (4 s, halo pulses twice, note+arrow, 10 s, once), reminder pulse on visits 2–3 after 30 s if never tapped (lts_visits, lts_sun_tapped), hover label, time-of-day word after tap, sun hit area ~3× disc; About + Settings tips. Fixed a long-standing unclosed `.ho-arrive` CSS rule that had swallowed the sun-hint styles.
+
+## Nov 2026 (fork 3)
+- Map page E2E verified (iterations 14–15): wheel scrolls page, Ctrl/⌘+wheel zooms 1–8x with clamped pan, hover labels, Qatar reachable, click collected = zoom + scroll to album + detail. Mobile: zoom controls moved into a row under the map (they covered Japan's pin).
+- 34 new illustrated stamps in `components/stampMotifs.jsx` (US GB FR DE ES PT NL SE GR TR EG MA NG KE ZA AE BD NP LK TH KR CN FJ BR AR CO PE CA MX AU IE NO PH ID) → 37 illustrated + SEA; others keep map-shape stamps. `/stamp-sheet` shows all proofs. Name overrides (South Korea, Netherlands).
+- Stamp gift card: stamp detail → "Send as a postcard" draws a 1500×1000 airmail postcard PNG on canvas (`lib/stampCard.js`), Share (Web Share with file) or Download fallback.
+- Letters now return `replied`; Reply button shows disabled "Replied" (reader + ocean card), updates right after sending.
+- Universal postcard confirmed on Discover, My Bottles (Saved/My letters) and Conversations (desktop + mobile).
