@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { http, errMsg } from "@/lib/api";
 import { sound } from "@/lib/sound";
+import { seaMood } from "@/lib/seaMood";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
 import FallbackOcean from "@/components/FallbackOcean";
@@ -147,7 +148,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
 
   const close = () => {
     const o = oceanRef.current; if (!o || u.get() < 1) return;
-    setOpen(false); sound.play("paper-unroll");
+    setOpen(false); sound.play("paper-unroll"); sound.stopMusic(); seaMood.setReading(false);
     if (reduce) animate(u, 0, { duration: 0.4, onComplete: () => o.release() });
     else o.release();
   };
@@ -201,7 +202,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
   }, [mode]);
 
   useEffect(() => {
-    let alive = true;
+    let alive = true, unsubMood = null;
     loadThree147().then((THREE) => {
       if (!alive) return;
       const o = createHomeOcean({
@@ -211,7 +212,8 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
         onPick: (letter, id) => {
           const L = lettersRef.current, ref = pending.current || letter || (L.length ? L[id % L.length] : null);
           pending.current = null; failRef.current = false;
-          document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true);
+          document.body.dataset.reading = "true"; unrolled.current = false; sound.dip(true); seaMood.setReading(true);
+          if (ref?.emotion) sound.preloadMusic(ref.emotion);
           setPicked(ref?.content ? ref : null);
           if (!ref?.content) (ref ? http.get(`/letters/${ref.id}`) : http.get("/letters/random")).then(({ data }) => setPicked(data)).catch((e) => {
             console.error("Could not open this bottle", e);
@@ -226,12 +228,14 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
           if (reduce) { if (v === 1) animate(u, 1, { duration: 0.45, onComplete: () => setOpen(true) }); return; }
           u.set(v); if (v >= 1) setOpen(true);
         },
-        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); },
+        onClosed: () => { u.set(0); setOpen(false); setPicked(null); delete document.body.dataset.reading; sound.dip(false); sound.stopMusic(); seaMood.setReading(false); },
         onSound: (n) => sound.play(n, n === "bottle-splash" ? 0.4 : 0.5),
         onScene: (k) => { sound.setScene(k); useStore.setState({ homeScene: k }); },
         onSwell: (k) => sound.swell(k),
       });
       oceanRef.current = o;
+      unsubMood = seaMood.subscribe((m, secs) => m && o.setMood(m, secs));
+      seaMood.start();
       if (lettersRef.current.length) o.setLetters(lettersRef.current);
       if (/[?&]debug=1/.test(window.location.search)) window.__oceanApi = o;
       o.switchTo(useStore.getState().period || "day");
@@ -249,9 +253,11 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
       alive = false;
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("lts-mood-letter", onMood);
-      oceanRef.current?.dispose(); oceanRef.current = null;
+      oceanRef.current?.dispose(); oceanRef.current = null; unsubMood?.();
     };
   }, [reduce, u]);
+
+  useEffect(() => { if (open && picked?.emotion) sound.playMusic(picked.emotion); }, [open, picked?.id, picked?.emotion]);
 
   useEffect(() => { oceanRef.current?.switchTo(period || "day"); }, [period]);
   useEffect(() => { oceanRef.current?.setQuality(quality); }, [quality]);

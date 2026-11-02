@@ -90,6 +90,28 @@ async def moderate(text: str, kind: str, strict: bool = False) -> dict:
             "ai_classified": ai, "model": MODEL[1] if ai else "fallback"}
 
 
+EMOTIONS = ["hopeful", "tender", "sad", "grieving", "joyful", "nostalgic", "anxious"]
+EMOTION_SYSTEM = f"""You tag anonymous letters with the single emotion that best describes how they feel to read.
+Choose exactly one of: {", ".join(EMOTIONS)}.
+Reply with JSON only: {{"emotion": "<one of the list>"}}"""
+EMOTION_HINTS = [("grieving", r"\b(died|passed away|funeral|grave|miss (you|her|him) every)\b"), ("anxious", r"\b(anxious|afraid|scared|panic|worry|worried)\b"),
+                 ("joyful", r"\b(happy|joy|laughed|so glad|best day)\b"), ("nostalgic", r"\b(remember|childhood|used to|years ago)\b"),
+                 ("sad", r"\b(sad|lonely|cry|cried|alone|hurt)\b"), ("hopeful", r"\b(hope|someday|tomorrow|better|again)\b")]
+
+
+async def tag_emotion(text: str) -> str:
+    try:
+        res = await _ask(EMOTION_SYSTEM, f"Letter:\n<<<\n{text[:3000]}\n>>>", MOOD_MODEL, 10)
+        e = str(res.get("emotion", "")).lower().strip()
+        if e in EMOTIONS:
+            return e
+        raise ValueError(f"bad emotion {e!r}")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Emotion tagging fell back to keywords: %s", exc)
+        low = text.lower()
+        return next((e for e, p in EMOTION_HINTS if re.search(p, low)), "tender")
+
+
 async def pick_for_mood(feeling: str, letters: list) -> Optional[int]:
     """Returns index into letters chosen by Claude, or None if nothing fits."""
     lines = [f"{i + 1}. [{d.get('category') or 'Uncategorised'}] {d.get('title') or ''} {d['content'][:400]}".strip() for i, d in enumerate(letters)]

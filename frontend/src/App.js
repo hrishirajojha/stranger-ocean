@@ -8,6 +8,7 @@ import { ensureIdentity, http } from "@/lib/api";
 import { hourFor, periodOf } from "@/lib/environment";
 import FallbackOcean from "@/components/FallbackOcean";
 import { sound } from "@/lib/sound";
+import { seaMood } from "@/lib/seaMood";
 import { SoundButton } from "@/components/SoundButton";
 import { AppNav } from "@/components/Nav";
 import HomeOcean from "@/home/HomeOcean";
@@ -48,8 +49,9 @@ function useReducedMotionClass() {
 }
 
 function useSoundBoot() {
-  const { soundOn, volume, ambientOn, effectsOn } = useStore((s) => s.prefs);
-  useEffect(() => { sound.setPrefs({ enabled: soundOn, volume, ambient: ambientOn, effects: effectsOn }); }, [soundOn, volume, ambientOn, effectsOn]);
+  const { soundOn, volume, ambientOn, effectsOn, musicOn, seaMood: moodPref } = useStore((s) => s.prefs);
+  useEffect(() => { sound.setPrefs({ enabled: soundOn, volume, ambient: ambientOn, effects: effectsOn, music: musicOn }); }, [soundOn, volume, ambientOn, effectsOn, musicOn]);
+  useEffect(() => { seaMood.setPref(moodPref || "changing"); }, [moodPref]);
   useEffect(() => {
     const start = () => sound.start();
     window.addEventListener("pointerdown", start);

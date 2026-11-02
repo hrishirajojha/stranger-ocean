@@ -147,7 +147,7 @@ function Privacy() {
 function SoundSettings() {
   const prefs = useStore((s) => s.prefs);
   const setPrefs = useStore((s) => s.setPrefs);
-  const rows = [["soundOn", "Sound", "Mute or unmute everything."], ["ambientOn", "Ocean ambience", "A quiet, looping open sea."], ["effectsOn", "Effects", "Soft cork, paper and glass sounds as you open bottles."]];
+  const rows = [["soundOn", "Sound", "Mute or unmute everything."], ["ambientOn", "Ocean ambience", "A quiet, looping open sea."], ["effectsOn", "Effects", "Soft cork, paper and glass sounds as you open bottles."], ["musicOn", "Letter music", "Soft music that matches each letter's feeling while you read."]];
   return (
     <Card title="Sound" desc="Sound starts after your first tap or key press. The app works fully in silence.">
       <div className="space-y-4">
@@ -180,6 +180,13 @@ function Environment() {
         <div className="flex flex-wrap gap-2" data-testid="settings-environment-select">
           <Opt k="env" v="auto" label="Automatic (local time)" testid="env-auto" />
           {Object.entries(PERIOD_LABEL).filter(([v]) => v !== "night").map(([v, l]) => <Opt key={v} k="env" v={v} label={l} testid={`env-${v}`} />)}
+        </div>
+      </Card>
+      <Card title="Sea mood" desc="By default the sea slowly changes between peaceful, calm, rough and the occasional storm. It always settles while you read.">
+        <div className="flex flex-wrap gap-2" data-testid="settings-sea-mood-select">
+          <Opt k="seaMood" v="changing" label="Changing" testid="sea-mood-changing" />
+          <Opt k="seaMood" v="peaceful" label="Always peaceful" testid="sea-mood-peaceful" />
+          <Opt k="seaMood" v="calm" label="Always calm" testid="sea-mood-calm" />
         </div>
       </Card>
       <Card title="Visual quality" desc="Auto adjusts to how smoothly the ocean runs on your device. Light is easier on phones and batteries.">

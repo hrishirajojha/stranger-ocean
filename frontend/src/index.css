@@ -327,6 +327,7 @@ body[data-reading="true"] .sun-hint { display: none; }
   transition: transform .3s cubic-bezier(.2,.8,.2,1), filter .3s ease; }
 .stamp:hover { transform: translateY(-4px) rotate(calc(var(--tilt, 0deg) + 2.5deg)); filter: drop-shadow(0 6px 5px rgba(40,25,10,0.3)) drop-shadow(0 16px 18px rgba(40,25,10,0.28)); }
 .pc-postmark { position: absolute; width: 150px; left: -106px; top: 72px; transform: rotate(-9deg); pointer-events: none; z-index: 1; }
+.stamp-postmark { position: absolute; width: 100%; left: -62%; top: 68%; transform: rotate(var(--pm-rot, -8deg)); pointer-events: none; z-index: 1; }
 .pc-address { margin-top: auto; padding-top: 14px; font-size: 1.1rem; color: rgba(58,51,43,0.6); line-height: 1.85; }
 .pc-address p { border-bottom: 1px solid rgba(160,140,110,0.7); }
 .pc-note { padding: 8px 0; }

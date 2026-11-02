@@ -18,7 +18,7 @@ from starlette.middleware.cors import CORSMiddleware
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-from moderation import moderate, pick_for_mood  # noqa: E402
+from moderation import moderate, pick_for_mood, tag_emotion  # noqa: E402
 from seed import seed_countries, seed_demo, seed_mock  # noqa: E402
 from maintenance import purge_once, purge_test_data  # noqa: E402
 
@@ -207,7 +207,7 @@ async def letter_out(doc, uid, authors=None):
     touched = await db.reactions.find_one({"user_id": uid, "letter_id": doc["id"]})
     return {"id": doc["id"], "title": doc.get("title", ""), "content": doc["content"], "category": doc.get("category"),
             "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False), "country": doc.get("country") or "SEA",
-            "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
+            "emotion": doc.get("emotion"), "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
             "status": doc["status"] if doc["author_id"] == uid else None}
 
 
@@ -228,7 +228,7 @@ async def categories():
     return CATEGORIES
 
 
-OCEAN_FIELDS = {"_id": 0, "id": 1, "category": 1, "created_at": 1}
+OCEAN_FIELDS = {"_id": 0, "id": 1, "category": 1, "created_at": 1, "emotion": 1}
 
 
 @api.get("/letters/ocean")
@@ -354,7 +354,7 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
         raise HTTPException(422, "Your letter can't be empty.")
     if body.category and body.category not in CATEGORIES:
         raise HTTPException(422, "Unknown category")
-    mod = await moderate(f"{body.title}\n{content}", "letter")
+    mod, emotion = await asyncio.gather(moderate(f"{body.title}\n{content}", "letter"), tag_emotion(f"{body.title}\n{content}"))
     if mod["action"] == "block":
         reason = "personal information" if "personal_info" in mod["labels"] else ", ".join(mod["labels"]).replace("_", " ")
         raise HTTPException(422, f"This letter can't be released. It looks like it contains {reason}. Please edit it and try again.")
@@ -363,7 +363,7 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
         raise HTTPException(409, {"code": "crisis", "message": CARE_MSG})
     status = "private" if held or body.crisis_choice == "private" else "published"
     doc = {"id": str(uuid.uuid4()), "author_id": user["id"], "title": body.title.strip(), "content": content, "country": body.country or "SEA",
-           "category": body.category, "status": status, "is_demo": False, "report_count": 0,
+           "category": body.category, "emotion": emotion, "status": status, "is_demo": False, "report_count": 0,
            "care_flag": mod["crisis"], "heavy": mod["heavy"], "held": held, "moderation": mod, "created_at": now_iso()}
     if user.get("is_test"):
         doc["is_test"] = True
@@ -793,6 +793,22 @@ async def startup():
     if not os.environ["DB_NAME"].endswith("_test"):
         app.state.mock_seed = asyncio.create_task(seed_mock(db))
         app.state.purge = asyncio.create_task(purge_once(db, "purge_test_data_2026_10"))
+        app.state.emotions = asyncio.create_task(tag_missing_emotions())
+
+
+async def tag_missing_emotions():
+    """Background: tags published letters that have no emotion yet (demo and mock included)."""
+    await asyncio.sleep(5)
+    sem = asyncio.Semaphore(4)
+
+    async def one(d):
+        async with sem:
+            e = await tag_emotion(f"{d.get('title') or ''}\n{d['content']}")
+        await db.letters.update_one({"id": d["id"]}, {"$set": {"emotion": e}})
+
+    docs = await db.letters.find({"emotion": {"$exists": False}, "status": "published", "is_test": {"$ne": True}}, {"_id": 0, "id": 1, "title": 1, "content": 1}).to_list(1000)
+    await asyncio.gather(*(one(d) for d in docs), return_exceptions=True)
+    logging.getLogger(__name__).info("Tagged emotions on %d letters", len(docs))
 
 
 @app.on_event("shutdown")
