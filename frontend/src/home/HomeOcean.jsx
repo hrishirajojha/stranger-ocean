@@ -1,3 +1,4 @@
+import { SunHint } from "./SunHint";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls, useMotionValue, useTransform, animate } from "framer-motion";
@@ -246,6 +247,7 @@ export default function HomeOcean({ mode = "home", category = null, onEmptyCateg
       <div className="ho-shade" aria-hidden />
       <div className="ho-grain" style={{ backgroundImage: `url(${grain})` }} aria-hidden />
       <div className="ho-tip" ref={tipRef} data-testid="home-bottle-tooltip">Read this letter</div>
+      {!failed && <SunHint oceanRef={oceanRef} active={mode !== "ambient"} />}
       {createPortal(
         <>
           <motion.div className="ho-backdrop" style={{ opacity: backdrop, pointerEvents: open ? "auto" : "none" }} onClick={() => closeRef.current()} data-testid="home-letter-backdrop" aria-hidden />
