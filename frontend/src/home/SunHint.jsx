@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "@/lib/store";
 
-const KEY = "lts_sun_hint";
+const KEY = "lts_sun_hint", TAPPED = "lts_sun_tapped", VISITS = "lts_visits";
+const visitNo = () => {
+  if (!sessionStorage.getItem(VISITS)) { const n = Number(localStorage.getItem(VISITS) || 0) + 1; localStorage.setItem(VISITS, String(n)); sessionStorage.setItem(VISITS, String(n)); }
+  return Number(sessionStorage.getItem(VISITS));
+};
 const WORD = { day: "Day", dusk: "Dusk", night: "Night" };
 
 // Teaches the sun tap once, then names the new time of day after each change.
@@ -10,6 +14,7 @@ export function SunHint({ oceanRef, active }) {
   const scene = useStore((s) => s.homeScene);
   const [hint, setHint] = useState(false);
   const [word, setWord] = useState(null);
+  const [pulse, setPulse] = useState(false);
   const box = useRef(), prev = useRef(scene);
 
   useEffect(() => {
@@ -18,6 +23,13 @@ export function SunHint({ oceanRef, active }) {
     return () => clearTimeout(show);
   }, [active]);
   useEffect(() => {
+    const n = visitNo();
+    if (!active || !localStorage.getItem(KEY) || localStorage.getItem(TAPPED) || n < 2 || n > 3 || sessionStorage.getItem("lts_sun_pulsed")) return;
+    const t = setTimeout(() => { sessionStorage.setItem("lts_sun_pulsed", "1"); setPulse(true); }, 30000);
+    return () => clearTimeout(t);
+  }, [active]);
+  useEffect(() => { if (!pulse) return; const t = setTimeout(() => setPulse(false), 3200); return () => clearTimeout(t); }, [pulse]);
+  useEffect(() => {
     if (!hint) return;
     localStorage.setItem(KEY, "1");
     const hide = setTimeout(() => setHint(false), 10000);
@@ -25,7 +37,7 @@ export function SunHint({ oceanRef, active }) {
   }, [hint]);
   useEffect(() => {
     if (prev.current && scene && scene !== prev.current) {
-      setHint(false); setWord(WORD[scene] || scene);
+      setHint(false); setPulse(false); setWord(WORD[scene] || scene); localStorage.setItem(TAPPED, "1");
       const t = setTimeout(() => setWord(null), 2000);
       prev.current = scene;
       return () => clearTimeout(t);
@@ -33,7 +45,7 @@ export function SunHint({ oceanRef, active }) {
     prev.current = scene;
   }, [scene]);
   useEffect(() => {
-    if (!hint && !word) return;
+    if (!hint && !word && !pulse) return;
     let raf = 0;
     const tick = () => {
       const p = oceanRef.current?.sunScreen?.();
@@ -45,9 +57,9 @@ export function SunHint({ oceanRef, active }) {
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [hint, word, oceanRef]);
+  }, [hint, word, pulse, oceanRef]);
 
-  if (!hint && !word) return null;
+  if (!hint && !word && !pulse) return null;
   return createPortal(
     <div ref={box} className="sun-hint" data-testid="sun-hint" aria-live="polite">
       {hint && (
@@ -62,6 +74,7 @@ export function SunHint({ oceanRef, active }) {
           </div>
         </>
       )}
+      {pulse && <span className="sun-hint-halo sun-hint-pulse" data-testid="sun-reminder-pulse" />}
       {word && <span key={word} className="sun-hint-word" data-testid="sun-hint-word">{word}</span>}
     </div>,
     document.body,

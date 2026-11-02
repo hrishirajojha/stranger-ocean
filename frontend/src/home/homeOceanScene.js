@@ -663,7 +663,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: track(new THREE.CanvasTexture(glowCv)), color: 0xfff1dc, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   sunGlow.scale.setScalar(SUN_D * 0.2);
-  const sunHit = new THREE.Mesh(new THREE.SphereGeometry(SUN_D * Math.tan(THREE.MathUtils.degToRad(isMobile ? 5 : 3.6)), 12, 8),
+  const sunHit = new THREE.Mesh(new THREE.SphereGeometry(SUN_D * Math.tan(THREE.MathUtils.degToRad(isMobile ? 5.2 : 4.5)), 12, 8),
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false }));
   scene.add(sunGlow, sunHit);
   let sunHov = 0;

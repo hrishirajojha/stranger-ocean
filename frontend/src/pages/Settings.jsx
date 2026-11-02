@@ -181,6 +181,7 @@ function Environment() {
           <Opt k="env" v="auto" label="Automatic (local time)" testid="env-auto" />
           {Object.entries(PERIOD_LABEL).filter(([v]) => v !== "night").map(([v, l]) => <Opt key={v} k="env" v={v} label={l} testid={`env-${v}`} />)}
         </div>
+        <p className="text-xs text-[#9CB8C5] mt-3" data-testid="settings-sun-tip">Tip: you can also tap the sun.</p>
       </Card>
       <Card title="Sea mood" desc="By default the sea slowly changes between peaceful, calm, rough and the occasional storm. It always settles while you read.">
         <div className="flex flex-wrap gap-2" data-testid="settings-sea-mood-select">

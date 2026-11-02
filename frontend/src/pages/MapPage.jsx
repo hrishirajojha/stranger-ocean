@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Stamp } from "@/components/Stamp";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useStamps, stampTotals } from "@/lib/stampBook";
-import { X } from "lucide-react";
+import { Globe, Minus, Plus } from "lucide-react";
 import { alpha2FromNumeric, countryName, stampFor, stampTilt } from "@/lib/stamps";
 
 const W = 960, H = 500;
@@ -19,30 +19,61 @@ const loadAtlas = () => (atlasP ||= Promise.all([import("world-atlas/countries-5
 const fmtDate = (s) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-function usePanZoom() {
+const clampV = (n) => { const k = Math.min(8, Math.max(1, n.k)); return { k, x: Math.min(0, Math.max(W - W * k, n.x)), y: Math.min(0, Math.max(H - H * k, n.y)) }; };
+const ease = (u) => 1 - Math.pow(1 - u, 3);
+
+// Gentle, bounded zoom/pan: buttons, Ctrl/⌘+wheel, double-click, mouse drag, two-finger pan + pinch. Plain scroll and one finger scroll the page.
+function usePanZoom(svgRef, onHint) {
   const [v, setV] = useState({ k: 1, x: 0, y: 0 });
-  const pts = useRef(new Map()), last = useRef(null), moved = useRef(0);
-  const clamp = (n) => { const k = Math.min(8, Math.max(1, n.k)); return { k, x: Math.min(0, Math.max(W - W * k, n.x)), y: Math.min(0, Math.max(H - H * k, n.y)) }; };
-  const toSvg = (e, el) => { const r = el.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
-  const zoomAt = (p, f) => setV((o) => clamp({ k: o.k * f, x: p[0] - (p[0] - o.x) * f, y: p[1] - (p[1] - o.y) * f }));
+  const vr = useRef(v), anim = useRef(0), pts = useRef(new Map()), last = useRef(null), moved = useRef(0), lastTap = useRef(0);
+  const set = (n) => { vr.current = clampV(n); setV(vr.current); };
+  const toSvg = (cx, cy) => { const r = svgRef.current.getBoundingClientRect(); return [((cx - r.left) / r.width) * W, ((cy - r.top) / r.height) * H]; };
+  const animateTo = (target, ms = 300) => {
+    cancelAnimationFrame(anim.current);
+    const from = vr.current, to = clampV(target), t0 = performance.now();
+    const step = (now) => { const u = Math.min(1, (now - t0) / ms), e = ease(u); set({ k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }); if (u < 1) anim.current = requestAnimationFrame(step); };
+    anim.current = requestAnimationFrame(step);
+  };
+  const zoomAround = (p, f, o = vr.current) => { const k = Math.min(8, Math.max(1, o.k * f)), r = k / o.k; return { k, x: p[0] - (p[0] - o.x) * r, y: p[1] - (p[1] - o.y) * r }; };
+  const zoomStep = (dir, p = [W / 2, H / 2]) => animateTo(zoomAround(p, dir > 0 ? 1.6 : 1 / 1.6));
+  const focus = (c, k) => { const kk = Math.max(vr.current.k, k); animateTo({ k: kk, x: W / 2 - c[0] * kk, y: H / 2 - c[1] * kk }, 450); };
+  useEffect(() => {
+    const el = svgRef.current; if (!el) return;
+    const wheel = (e) => {
+      if (!(e.ctrlKey || e.metaKey)) { onHint("wheel"); return; }
+      e.preventDefault(); cancelAnimationFrame(anim.current);
+      set(zoomAround(toSvg(e.clientX, e.clientY), Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006)));
+    };
+    const touch = (e) => { if (e.touches.length >= 2) e.preventDefault(); };
+    el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("touchmove", touch, { passive: false });
+    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("touchmove", touch); cancelAnimationFrame(anim.current); };
+  });
   const bind = {
-    onWheel: (e) => zoomAt(toSvg(e, e.currentTarget), Math.exp(-e.deltaY * 0.0015)),
-    onPointerDown: (e) => { e.currentTarget.setPointerCapture?.(e.pointerId); pts.current.set(e.pointerId, toSvg(e, e.currentTarget)); last.current = null; if (pts.current.size === 1) moved.current = 0; },
+    onPointerDown: (e) => {
+      pts.current.set(e.pointerId, { p: toSvg(e.clientX, e.clientY), type: e.pointerType }); last.current = null;
+      if (pts.current.size === 1) moved.current = 0;
+      if (e.pointerType === "mouse" || pts.current.size >= 2) e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
     onPointerMove: (e) => {
-      if (!pts.current.has(e.pointerId)) return;
-      const p = toSvg(e, e.currentTarget), prev = pts.current.get(e.pointerId);
-      pts.current.set(e.pointerId, p); moved.current += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
-      if (pts.current.size === 1) setV((o) => clamp({ ...o, x: o.x + p[0] - prev[0], y: o.y + p[1] - prev[1] }));
-      else if (pts.current.size === 2) {
-        const [a, b] = [...pts.current.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (last.current) zoomAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dist / last.current);
-        last.current = dist;
+      const cur = pts.current.get(e.pointerId); if (!cur) return;
+      const p = toSvg(e.clientX, e.clientY), prev = cur.p; cur.p = p; moved.current += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+      const n = pts.current.size;
+      if (n === 1 && cur.type !== "mouse") { if (moved.current > 6) onHint("finger"); return; }
+      cancelAnimationFrame(anim.current);
+      if (n === 1) set({ ...vr.current, x: vr.current.x + p[0] - prev[0], y: vr.current.y + p[1] - prev[1] });
+      else if (n === 2) {
+        const [a, b] = [...pts.current.values()].map((q) => q.p), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (last.current) { const z = zoomAround(mid, dist / last.current.dist); set({ ...z, x: z.x + mid[0] - last.current.mid[0], y: z.y + mid[1] - last.current.mid[1] }); }
+        last.current = { dist, mid };
       }
     },
     onPointerUp: (e) => { pts.current.delete(e.pointerId); last.current = null; },
-    onPointerCancel: (e) => { pts.current.delete(e.pointerId); last.current = null; },
+    onPointerCancel: (e) => { const c = pts.current.get(e.pointerId); if (c && c.type !== "mouse" && pts.current.size === 1) onHint("finger"); pts.current.delete(e.pointerId); last.current = null; },
+    onDoubleClick: (e) => zoomStep(1, toSvg(e.clientX, e.clientY)),
   };
-  return [v, bind, () => setV({ k: 1, x: 0, y: 0 }), moved];
+  const isTap = () => moved.current < 6;
+  const doubleTap = (e) => { if (e.pointerType !== "touch") return false; const now = performance.now(), dbl = now - lastTap.current < 320; lastTap.current = dbl ? 0 : now; if (dbl) zoomStep(1, toSvg(e.clientX, e.clientY)); return dbl; };
+  return { v, bind, zoomStep, focus, reset: () => animateTo({ k: 1, x: 0, y: 0 }, 400), isTap, doubleTap };
 }
 
 const WAVES = [[120, 300], [360, 380], [600, 330], [820, 250], [470, 230], [60, 170], [700, 430]];
@@ -54,40 +85,30 @@ const Compass = () => (
   </g>
 );
 
-const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((ch) => 127397 + ch.charCodeAt(0))) : "");
+const HINTS = { wheel: `Use ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} + scroll or the + − buttons to zoom`, finger: "Use two fingers to move the map" };
 
-function CountryPopup({ sel, v, onClose }) {
-  const x = ((sel.c[0] * v.k + v.x) / W) * 100, y = ((sel.c[1] * v.k + v.y) / H) * 100;
-  const below = y < 30, shift = x < 18 ? "0%" : x > 82 ? "-100%" : "-50%";
-  const arrow = x < 18 ? "14px" : x > 82 ? "calc(100% - 14px)" : "50%";
-  return (
-    <div className={`map-pop ${below ? "map-pop-below" : ""}`} style={{ left: `${x}%`, top: `${y}%`, "--shift": shift, "--arrow": arrow }} role="dialog" aria-label={sel.label} data-testid="map-country-popup" onPointerDown={(e) => e.stopPropagation()}>
-      <button type="button" className="map-pop-x" onClick={onClose} aria-label="Close" data-testid="map-popup-close"><X className="w-3.5 h-3.5" /></button>
-      <p className="map-pop-name" data-testid="map-popup-name">{flag(sel.iso) && <span className="mr-1.5" aria-hidden>{flag(sel.iso)}</span>}{sel.label}</p>
-      {sel.count ? <p className="map-pop-count" data-testid="map-popup-count">{sel.count} {sel.count === 1 ? "stamp" : "stamps"} collected</p>
-        : <p className="map-pop-count map-pop-none" data-testid="map-popup-count">No stamps yet</p>}
-    </div>
-  );
-}
-
-function WorldMap({ book }) {
+function WorldMap({ book, onCountry }) {
   const [atlas, setAtlas] = useState(null);
-  const [sel, setSel] = useState(null);
-  const [v, bind, reset, moved] = usePanZoom();
-  useEffect(() => { loadAtlas().then(setAtlas); }, []);
-  useEffect(() => { const k = (e) => e.key === "Escape" && setSel(null); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  const [hint, setHint] = useState(null);
+  const svgRef = useRef(null), hintT = useRef(0);
+  const showHint = (kind) => {
+    const k = `lts_map_hint_${kind}`; if (localStorage.getItem(k)) return;
+    localStorage.setItem(k, "1"); setHint(HINTS[kind]); clearTimeout(hintT.current); hintT.current = setTimeout(() => setHint(null), 3200);
+  };
+  const { v, bind, zoomStep, focus, reset, isTap, doubleTap } = usePanZoom(svgRef, showHint);
+  useEffect(() => { loadAtlas().then(setAtlas); return () => clearTimeout(hintT.current); }, []);
   const got = useMemo(() => Object.fromEntries(book.filter((b) => b.country !== "SEA").map((b) => [b.country, b])), [book]);
-  const pick = (e) => {
-    if (moved.current > 6) return;
+  const up = (e) => {
+    bind.onPointerUp(e);
+    if (!isTap() || doubleTap(e)) return;
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-key]");
     const f = el && atlas?.features.find((x) => x.key === el.dataset.key);
-    if (!f || (sel && sel.key === f.key)) { setSel(null); return; }
-    setSel({ key: f.key, iso: f.iso, c: f.c, label: f.iso ? countryName(f.iso) : f.name, count: got[f.iso]?.count || 0 });
+    if (f && got[f.iso]) { focus(f.c, 2.6); onCountry(got[f.iso]); }
   };
   const sw = (n) => n / v.k;
   return (
     <div className="map-frame relative" data-testid="stamp-map">
-      <svg viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerUp={(e) => { bind.onPointerUp(e); pick(e); }} role="img" aria-label="World map of the stamps you've collected">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerUp={up} role="img" aria-label="World map of the stamps you've collected">
         <defs>
           <filter id="mapGrain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="5" /><feColorMatrix values="0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0 0.2 0 0 0 -1.2 0.5" /></filter>
         </defs>
@@ -98,15 +119,11 @@ function WorldMap({ book }) {
           {atlas?.features.map((f) => {
             const b = got[f.iso];
             return <path key={f.key} d={f.d} data-key={f.key} fill={b ? stampFor(b.country).frame : "#e9dcbf"} fillOpacity={b ? 0.78 : 1} stroke="#b9ab92" strokeWidth={sw(0.45)}
-              data-testid={`map-country-${f.iso || f.name.replace(/\W+/g, "")}`} className="map-land" />;
+              data-testid={b ? `map-country-${f.iso}` : undefined} className={b ? "map-land map-got" : "map-land"} />;
           })}
           {atlas && <path d={atlas.border} fill="none" stroke="#b9ab92" strokeWidth={sw(0.5)} pointerEvents="none" />}
-          {atlas?.features.filter((f) => f.small && isFinite(f.c[0])).map((f) => (
-            <circle key={`hit-${f.key}`} data-key={f.key} cx={f.c[0]} cy={f.c[1]} r={sw(7)} fill="transparent" className="map-land" data-testid={`map-hit-${f.iso || f.key}`} />
-          ))}
-          {sel && atlas && <path d={atlas.features.find((f) => f.key === sel.key)?.d} fill="none" stroke="#5a4636" strokeWidth={sw(1.4)} pointerEvents="none" data-testid="map-selected-outline" />}
           {atlas?.features.filter((f) => got[f.iso] && isFinite(f.c[0])).map((f) => (
-            <g key={`pin-${f.key}`} data-key={f.key} transform={`translate(${f.c[0]} ${f.c[1]}) scale(${1 / v.k})`} data-testid={`map-pin-${f.iso}`} className="map-land">
+            <g key={`pin-${f.key}`} data-key={f.key} transform={`translate(${f.c[0]} ${f.c[1]}) scale(${1 / v.k})`} data-testid={`map-pin-${f.iso}`} className="map-got">
               <rect x="-11" y="-20" width="22" height="26" fill="transparent" />
               <rect x="-5" y="-14" width="10" height="12" fill="#fbf7ee" stroke="#8a7a62" strokeWidth="0.5" strokeDasharray="1 0.6" /><rect x="-3.4" y="-12.4" width="6.8" height="8.8" fill={stampFor(f.iso).frame} />
               <path d="M0 -2 L0 1" stroke="#5a4f45" strokeWidth="0.8" /><circle cy="1.6" r="1.1" fill="#5a4f45" />
@@ -116,13 +133,17 @@ function WorldMap({ book }) {
         <Compass />
         <rect width={W} height={H} filter="url(#mapGrain)" opacity="0.35" pointerEvents="none" style={{ mixBlendMode: "multiply" }} />
       </svg>
-      {sel && <CountryPopup key={sel.key} sel={sel} v={v} onClose={() => setSel(null)} />}
-      {v.k > 1.01 && <button type="button" className="map-reset" onClick={reset} onPointerDown={(e) => e.stopPropagation()} data-testid="map-reset">Reset view</button>}
+      <div className="map-zoom" data-testid="map-zoom-controls">
+        <button type="button" onClick={() => zoomStep(1)} disabled={v.k >= 7.99} aria-label="Zoom in" data-testid="map-zoom-in"><Plus className="w-4 h-4" /></button>
+        <button type="button" onClick={() => zoomStep(-1)} disabled={v.k <= 1.01} aria-label="Zoom out" data-testid="map-zoom-out"><Minus className="w-4 h-4" /></button>
+        <button type="button" onClick={reset} aria-label="Reset view" title="Reset view" data-testid="map-reset"><Globe className="w-4 h-4" /></button>
+      </div>
+      {hint && <p className="map-hint" data-testid="map-gesture-hint">{hint}</p>}
     </div>
   );
 }
 
-function Album({ book, onOpen }) {
+function Album({ book, onOpen, glow }) {
   const [sort, setSort] = useState("recent");
   const list = useMemo(() => [...book].sort(sort === "az" ? (a, b) => countryName(a.country).localeCompare(countryName(b.country)) : (a, b) => (b.last_collected > a.last_collected ? 1 : -1)), [book, sort]);
   return (
@@ -136,7 +157,7 @@ function Album({ book, onOpen }) {
       </div>
       <div className="album-grid">
         {list.map((b) => (
-          <button type="button" key={b.country} className="album-slot" onClick={() => onOpen(b)} data-testid={`album-stamp-${b.country}`} aria-label={`${countryName(b.country)}, ${plural(b.count, "stamp")}`}>
+          <button type="button" key={b.country} className={`album-slot ${glow === b.country ? "album-glow" : ""}`} onClick={() => onOpen(b)} data-testid={`album-stamp-${b.country}`} aria-label={`${countryName(b.country)}, ${plural(b.count, "stamp")}`}>
             <Stamp code={b.country} tilt={stampTilt(b.country) * 0.6} />
             {b.count > 1 && <span className="album-count" data-testid={`album-count-${b.country}`}>×{b.count}</span>}
           </button>
@@ -170,14 +191,25 @@ function StampDetail({ b, onClose }) {
 export default function MapPage() {
   const book = useStamps((s) => s.book);
   const [open, setOpen] = useState(null);
+  const [glow, setGlow] = useState(null);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const fromMap = (b) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      document.querySelector(`[data-testid="album-stamp-${b.country}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setGlow(b.country);
+      timer.current = setTimeout(() => { setOpen(b); timer.current = setTimeout(() => setGlow(null), 400); }, 1100);
+    }, 500);
+  };
   useEffect(() => { const st = useStamps.getState(); st.markSeen(); st.sync(); }, []);
   const { stamps, countries } = stampTotals(book);
   return (
     <main className="min-h-[100dvh] px-3 page-top pb-44 md:px-10" data-testid="map-page">
       <div className="map-sheet max-w-6xl mx-auto">
         <p className="map-progress font-hand" data-testid="map-progress">{plural(stamps, "stamp")} · {countries} {countries === 1 ? "country" : "countries"} of 195</p>
-        <WorldMap book={book} />
-        {book.length ? <Album book={book} onOpen={setOpen} /> : (
+        <WorldMap book={book} onCountry={fromMap} />
+        {book.length ? <Album book={book} onOpen={setOpen} glow={glow} /> : (
           <div className="map-empty" data-testid="map-empty">
             <p className="font-hand">Every letter you read brings a stamp from where it was written. Open a bottle to start your collection.</p>
             <Link to="/ocean" className="ho-btn ho-btn-fill" data-testid="map-go-ocean">Go to the ocean</Link>
