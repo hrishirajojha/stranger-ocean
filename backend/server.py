@@ -1,4 +1,5 @@
 import asyncio
+import httpx
 import logging
 import os
 import random
@@ -18,7 +19,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 from moderation import moderate, pick_for_mood  # noqa: E402
-from seed import seed_demo, seed_mock  # noqa: E402
+from seed import seed_countries, seed_demo, seed_mock  # noqa: E402
 from maintenance import purge_once, purge_test_data  # noqa: E402
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
@@ -86,6 +87,19 @@ async def new_number():
 def client_ip(request: Request):
     fwd = request.headers.get("x-forwarded-for", "")
     return fwd.split(",")[-1].strip() or (request.client.host if request.client else "unknown")
+
+
+@api.get("/geo/country")
+async def geo_country(request: Request):
+    """Country only, looked up on the fly; the IP is never stored or logged."""
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    try:
+        async with httpx.AsyncClient(timeout=3) as c:
+            r = await c.get(f"https://ipapi.co/{ip}/country/", headers={"User-Agent": "letters-to-a-stranger"})
+        code = r.text.strip().upper()
+        return {"code": code if r.status_code == 200 and len(code) == 2 and code.isalpha() else None}
+    except httpx.HTTPError:
+        return {"code": None}
 
 
 @api.post("/identity")
@@ -192,7 +206,7 @@ async def letter_out(doc, uid, authors=None):
     saved = await db.saved.find_one({"user_id": uid, "letter_id": doc["id"]})
     touched = await db.reactions.find_one({"user_id": uid, "letter_id": doc["id"]})
     return {"id": doc["id"], "title": doc.get("title", ""), "content": doc["content"], "category": doc.get("category"),
-            "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False),
+            "created_at": doc["created_at"], "author": stranger(num), "is_demo": doc.get("is_demo", False), "country": doc.get("country") or "SEA",
             "is_mine": doc["author_id"] == uid, "heavy": bool(doc.get("heavy") or doc.get("care_flag")), "crisis": bool(doc.get("care_flag")), "saved": bool(saved), "touched": bool(touched),
             "status": doc["status"] if doc["author_id"] == uid else None}
 
@@ -292,6 +306,7 @@ class LetterIn(BaseModel):
     content: str = Field(min_length=1, max_length=3000)
     category: Optional[str] = None
     crisis_choice: Optional[Literal["send", "private"]] = None
+    country: Optional[str] = Field(None, pattern=r"^([A-Z]{2}|SEA)$")
 
 
 CARE_MSG = "It sounds like you're carrying a lot right now. You don't have to carry it alone."
@@ -347,7 +362,7 @@ async def create_letter(body: LetterIn, user=Depends(current_user)):
     if mod["crisis"] and not held and not body.crisis_choice:
         raise HTTPException(409, {"code": "crisis", "message": CARE_MSG})
     status = "private" if held or body.crisis_choice == "private" else "published"
-    doc = {"id": str(uuid.uuid4()), "author_id": user["id"], "title": body.title.strip(), "content": content,
+    doc = {"id": str(uuid.uuid4()), "author_id": user["id"], "title": body.title.strip(), "content": content, "country": body.country or "SEA",
            "category": body.category, "status": status, "is_demo": False, "report_count": 0,
            "care_flag": mod["crisis"], "heavy": mod["heavy"], "held": held, "moderation": mod, "created_at": now_iso()}
     if user.get("is_test"):
@@ -774,6 +789,7 @@ async def startup():
     await db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
     await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
     await seed_demo(db)
+    await seed_countries(db)
     if not os.environ["DB_NAME"].endswith("_test"):
         app.state.mock_seed = asyncio.create_task(seed_mock(db))
         app.state.purge = asyncio.create_task(purge_once(db, "purge_test_data_2026_10"))

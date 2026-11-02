@@ -58,6 +58,14 @@ An anonymous, cinematic web app where people write heartfelt letters, put them i
 - Sound: the ambience breathes with the wave under the viewer, through a breath gain and a lowpass filter (different per scene).
 - Nav: Home uses the same AppNav. The gear opens a menu with the Stranger number, Settings, Safety and About. The Made with Emergent badge is small and next to the logo.
 
+## Stamps & postcard v2 (Nov 2026) — AWAITING USER APPROVAL
+- `lib/stamps.js`: per-stamp palettes {frame, bg, fill, ink}; ILLUSTRATED (IN lotus, JP fuji, IT olive) + SEA; MAPS overrides KE/BR/IS/SG/TR; others hash into PALETTES.
+- `components/Stamp.jsx`: white perforated paper, solid colour frame, "1 LETTER" denomination, bold country band, "LETTERS TO A STRANGER" microtext, filled art + hatching, grain; hover lift/tilt via CSS `--tilt`. Postmark: circle on right, wavy lines left, ink 72%. `PcFrame` = airmail stripes, double rule, corner flourishes.
+- Postcard (`.pc-*` in index.css): max 760px, 6px radius, no notches, dashed divider, 15px typewriter text, actions 16px below. Mobile: 12px side margins.
+- Screenshot tip: opening a bottle in headless only works with `emulate_media(reduced_motion="reduce")` + `?debug=1` + `window.__oceanApi.pickNear()`.
+- Next after approval: 34 more illustrated stamps → collection (server-side per Stranger identity, local cache + offline queue, once per letter, demo/mock count, is_test & own letters don't, nav count, 3rd-stamp restore-key note, deleted with identity) → Map tab ("7 stamps · 4 countries") → sea creatures.
+
+
 ## Backlog
 - Live arrivals (Oct 2026): GET /api/letters/ocean/new?since= returns at most 5 newest letters plus `now`. /letters/ocean now lists the 10 newest unread first, then a random sample of unread letters, then read ones; reads are tracked in `reads` and counted in letters.read_count. HomeOcean polls every 30 s (paused when the tab is hidden) and only starts once `me` exists, retrying at 1/2/4 s. Each bottle carries a letter (userData.letter). Tapping a bottle with no letter yet falls back to /letters/random. scene.arrive(letter) pins a new bottle, which drifts in with a glow and a "Just arrived" label while an old read bottle drifts away. With ?debug=1: window.__oceanApi.arrive / arrivalInfo().
 - Data (Oct 2026): `backend/scripts/cleanup_test_data.py [--dry]` removes non-demo letters and linked data. `seed_mock` (startup, background, idempotent by content) inserts 40 MOCK_LETTERS with is_demo + mock:true, AI-moderated, and adds authors 1189…9061. Remove all mock letters in one go with `db.letters.deleteMany({mock:true})`.

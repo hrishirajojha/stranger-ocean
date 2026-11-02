@@ -149,3 +149,15 @@ async def seed_mock(db):
     if docs:
         await db.letters.insert_many(docs)
     return len(docs)
+
+
+COUNTRY_MIX = ["IN"] * 6 + ["US"] * 4 + ["GB"] * 3 + ["JP", "JP", "IT", "IT", "FR", "FR", "BR", "CA", "DE", "ES", "MX", "KE", "NG",
+               "PH", "AU", "IE", "PT", "NL", "SE", "TR", "EG", "ZA", "ID", "VN", "KR", "NP", "LK", "BD", "PK", "AR", "CO", "PE",
+               "GR", "MA", "NZ", "TH", "AE", "SEA", "SEA", "IS", "FJ", "CL"]
+
+
+async def seed_countries(db):
+    """Gives demo/mock letters a stable, realistic country mix (only where missing)."""
+    async for d in db.letters.find({"is_demo": True, "country": {"$exists": False}}, {"_id": 0, "id": 1}):
+        h = int(uuid.UUID(d["id"]).hex[:8], 16)
+        await db.letters.update_one({"id": d["id"]}, {"$set": {"country": COUNTRY_MIX[h % len(COUNTRY_MIX)]}})

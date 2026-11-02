@@ -22,6 +22,7 @@ import Notifications from "@/pages/Notifications";
 import Settings from "@/pages/Settings";
 import Safety from "@/pages/Safety";
 import About from "@/pages/About";
+import StampSheet from "@/pages/StampSheet";
 import Moderation from "@/pages/Moderation";
 
 function useEnvironmentClock() {
@@ -120,6 +121,7 @@ function Shell() {
             <Route path="/settings/:tab" element={<Settings />} />
             <Route path="/safety" element={<Safety />} />
             <Route path="/about" element={<About />} />
+            <Route path="/stamp-sheet" element={<StampSheet />} />
             <Route path="/moderation" element={<Moderation />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

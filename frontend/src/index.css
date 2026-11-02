@@ -291,3 +291,69 @@ body[data-reading="true"] .sun-hint { display: none; }
 .category-pill-prefix { font: 400 14px var(--font-body); color: rgba(248,245,239,0.75); flex-shrink: 0; }
 .category-pill-name { font-family: var(--font-head); font-style: italic; font-size: 19px; line-height: 1; color: #F8F5EF; overflow: hidden; text-overflow: ellipsis; }
 .category-pill-chevron { width: 16px; height: 16px; opacity: 0.7; flex-shrink: 0; }
+
+/* ---------- Postcard letter ---------- */
+.ho-letter article.pc { width: min(760px, 100%); padding: 4px 14px 18px; background: none; box-shadow: none; overflow: visible; max-height: calc(100dvh - 24px); overflow-y: auto; scrollbar-width: none; }
+.ho-slide:has(.pc) { width: min(760px, 100%); }
+.pc-paper { position: relative; padding: 40px 50px 34px; color: #2f2a24; background-color: #ece2cc; border-radius: 6px;
+  background-image:
+    radial-gradient(60% 45% at 18% 82%, rgba(150,112,62,0.13), transparent 70%),
+    radial-gradient(30% 22% at 88% 16%, rgba(140,100,55,0.10), transparent 70%),
+    radial-gradient(4px 4px at 22% 30%, rgba(140,96,50,0.22), transparent 70%), radial-gradient(3px 3px at 71% 64%, rgba(140,96,50,0.2), transparent 70%),
+    radial-gradient(6px 5px at 84% 88%, rgba(140,96,50,0.16), transparent 70%), radial-gradient(5px 4px at 9% 12%, rgba(140,96,50,0.16), transparent 70%),
+    linear-gradient(100deg, transparent 49.7%, rgba(120,95,60,0.045) 50%, transparent 50.4%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0 0.24 0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  box-shadow: 0 22px 44px -10px rgba(48,26,8,0.55), 0 6px 14px rgba(20,12,4,0.28), inset 0 0 0 1px rgba(120,88,48,0.28), inset 0 0 3px 1.5px rgba(150,112,62,0.35), inset 0 0 40px rgba(130,98,58,0.14); }
+.pc-paper > .ho-x { top: 28px; right: 28px; width: 38px; height: 38px; }
+.pc-airmail { position: absolute; inset: 10px; padding: 8px; border-radius: 2px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, #24507e 0 9px, transparent 9px 13px, #b23a32 13px 22px, transparent 22px 26px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0.92; }
+.pc-rule { position: absolute; inset: 22px; border: 3px double #5b4632; border-radius: 1px; pointer-events: none; opacity: 0.85; }
+.pc-corner { position: absolute; width: 28px; height: 28px; color: #4a3826; pointer-events: none; }
+.pc-corner-tl { top: 26px; left: 26px; } .pc-corner-tr { top: 26px; right: 26px; transform: scaleX(-1); }
+.pc-corner-bl { bottom: 26px; left: 26px; transform: scaleY(-1); } .pc-corner-br { bottom: 26px; right: 26px; transform: scale(-1); }
+.pc-head { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #7a6a54; margin-bottom: 10px; }
+.pc-head span { font-family: "Newsreader", serif; font-variant: small-caps; text-transform: lowercase; font-size: 1.3rem; letter-spacing: 0.42em; padding-left: 0.42em; }
+.pc-head svg { width: 140px; height: 9px; opacity: 0.8; }
+.pc-grid { display: grid; grid-template-columns: 3fr 2fr; }
+.pc-left { padding-right: 24px; min-width: 0; }
+.pc-right { border-left: 1px dashed #8a6f52; padding-left: 20px; display: flex; flex-direction: column; }
+.pc-title { font-family: "Newsreader", serif; font-style: italic; font-size: 1.45rem; line-height: 1.2; margin-bottom: 8px; color: #3a332b; }
+.pc .ho-text { font-family: "Courier Prime", "Courier New", monospace; font-size: 15px; line-height: 1.6; color: #2f2a24; text-shadow: 0 0 0.7px rgba(47,42,36,0.55), 0.2px 0 0 rgba(47,42,36,0.18); }
+.pc .ho-text p + p { margin-top: 0.7em; }
+.pc .ho-from { font-family: var(--font-hand); font-size: 1.2rem; color: #3a332b; margin-top: 10px; }
+.pc-stampbox { position: relative; align-self: flex-end; width: 96px; margin: 0 44px 0 0; }
+.stamp { width: 100%; height: auto; display: block; transform: rotate(var(--tilt, 0deg)); filter: drop-shadow(0 2px 2px rgba(40,25,10,0.35)) drop-shadow(0 6px 8px rgba(40,25,10,0.18));
+  transition: transform .3s cubic-bezier(.2,.8,.2,1), filter .3s ease; }
+.stamp:hover { transform: translateY(-4px) rotate(calc(var(--tilt, 0deg) + 2.5deg)); filter: drop-shadow(0 6px 5px rgba(40,25,10,0.3)) drop-shadow(0 16px 18px rgba(40,25,10,0.28)); }
+.pc-postmark { position: absolute; width: 150px; left: -106px; top: 72px; transform: rotate(-9deg); pointer-events: none; z-index: 1; }
+.pc-address { margin-top: auto; padding-top: 14px; font-size: 1.1rem; color: rgba(58,51,43,0.6); line-height: 1.85; }
+.pc-address p { border-bottom: 1px solid rgba(160,140,110,0.7); }
+.pc-note { padding: 8px 0; }
+.pc-actions { margin-top: 16px; display: flex; flex-direction: column; align-items: center; }
+.proof-sheet { padding: 48px 56px 56px; }
+.proof-sheet .pc-title { text-align: center; font-size: 1.9rem; }
+.pc-actions .ho-btn-fill { background: #F8F5EF; color: #2B2620; }
+.pc-actions .ho-btn-line { border-color: rgba(248,245,239,0.55); color: #F8F5EF; }
+.pc-actions .ho-btn-text { color: rgba(248,245,239,0.85); }
+.pc-actions .ho-support { color: rgba(248,245,239,0.8); }
+@media (max-width: 640px) {
+  .ho-letter:has(.pc) { padding: 0 12px; }
+  .ho-letter article.pc { max-height: 92dvh; padding: 0 0 12px; border-radius: 0; }
+  .pc-paper { padding: 34px 32px 30px; }
+  .pc-paper > .ho-x { top: 24px; right: 24px; }
+  .pc-paper > .ho-handle { margin: -26px -20px 0; height: 30px; }
+  .pc-airmail { inset: 7px; padding: 6px; }
+  .pc-rule { inset: 16px; }
+  .pc-corner { width: 22px; height: 22px; }
+  .pc-corner-tl, .pc-corner-tr { top: 19px; } .pc-corner-bl, .pc-corner-br { bottom: 19px; }
+  .pc-corner-tl, .pc-corner-bl { left: 19px; } .pc-corner-tr, .pc-corner-br { right: 19px; }
+  .pc-grid { grid-template-columns: 1fr; }
+  .pc-right { order: -1; border-left: 0; border-bottom: 1px dashed #8a6f52; padding: 0 0 12px; margin-bottom: 14px; flex-direction: row-reverse; align-items: flex-start; gap: 12px; }
+  .pc-stampbox { width: 72px; margin: 0 40px 0 0; }
+  .pc-postmark { width: 110px; left: -80px; top: 58px; }
+  .pc-address { margin-top: 0; padding-top: 0; font-size: 1rem; line-height: 1.8; flex: 1; }
+  .proof-sheet { padding: 40px 28px 44px; }
+  .pc-left { padding-right: 0; }
+  .pc-actions { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

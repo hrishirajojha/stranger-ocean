@@ -1,4 +1,5 @@
 import { SunHint } from "./SunHint";
+import { Stamp, Postmark, PcFrame } from "@/components/Stamp";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls, useMotionValue, useTransform, animate } from "framer-motion";
@@ -29,7 +30,7 @@ function LetterText({ letter, shown }) {
   const line = () => ({ initial: false, animate: { opacity: shown ? 1 : 0, y: shown ? 0 : 6 }, transition: { duration: 0.45, delay: shown ? 0.12 * n++ : 0 } });
   return (
     <>
-      {letter.title && <motion.h2 {...line()} className="font-head text-[1.7rem] sm:text-3xl leading-tight mb-4" data-testid="home-letter-title">{letter.title}</motion.h2>}
+      {letter.title && <motion.h2 {...line()} className="pc-title" data-testid="home-letter-title">{letter.title}</motion.h2>}
       <div id="hoLetterText" data-testid="home-letter-text" className="ho-text">
         {splitLines(letter.content).map((sentences, i) => (
           <p key={i}>{sentences.map((s, j) => <motion.span key={j} {...line()}>{s}{" "}</motion.span>)}</p>
@@ -85,25 +86,40 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
   return (
     <div className={`ho-letter ${open ? "open" : ""}`} data-testid="home-letter-card" data-open={open}>
       <motion.div className="ho-slide" style={{ y }}>
-      <motion.article ref={art} role="dialog" aria-modal="true" aria-labelledby="hoLetterText" style={{ clipPath, opacity }}
+      <motion.article ref={art} className="pc" role="dialog" aria-modal="true" aria-labelledby="hoLetterText" style={{ clipPath, opacity }}
         drag={sheet && open ? "y" : false} dragListener={false} dragControls={drag} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
         onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
-        {sheet && <span className="ho-handle" onPointerDown={(e) => drag.start(e)} aria-label="Drag down to close" data-testid="home-letter-handle"><i /></span>}
-        <button ref={closeBtn} type="button" onClick={onClose} aria-label="Close letter" className="ho-x" data-testid="home-letter-x"><X className="w-5 h-5" /></button>
-        {letter && (veiled ? (
-          <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4 }}>
-            <ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onClose} />
-          </motion.div>
-        ) : (
-          <>
-            <LetterText letter={letter} shown={open} />
-            <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4, delay: open ? 0.5 : 0 }} className="mt-8 space-y-2">
-              <CardActions letter={letter} onReply={() => setReply(true)} onSave={save} onClose={onClose} />
-              {letter.heavy && <NeedSupportLink className="ho-support" />}
+        <div className="pc-paper" data-testid="postcard-paper">
+          <PcFrame />
+          {sheet && <span className="ho-handle" onPointerDown={(e) => drag.start(e)} aria-label="Drag down to close" data-testid="home-letter-handle"><i /></span>}
+          <button ref={closeBtn} type="button" onClick={onClose} aria-label="Close letter" className="ho-x" data-testid="home-letter-x"><X className="w-5 h-5" /></button>
+          {letter && (veiled ? (
+            <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4 }} className="pc-note">
+              <ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onClose} />
             </motion.div>
-          </>
-        ))}
-        <Curl side="l" x={lx} opacity={curlOp} /><Curl side="r" x={rx} opacity={curlOp} />
+          ) : (
+            <>
+              <header className="pc-head" data-testid="postcard-header">
+                <span>Carte Postale</span>
+                <svg viewBox="0 0 160 10" aria-hidden><path d="M6 5 H62 M98 5 H154 M70 5 q5 -5 10 0 q5 5 10 0 M66 5 l2 -2 l2 2 l-2 2 Z M90 5 l2 -2 l2 2 l-2 2 Z" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" /></svg>
+              </header>
+              <div className="pc-grid">
+                <div className="pc-left"><LetterText letter={letter} shown={open} /></div>
+                <div className="pc-right">
+                  <div className="pc-stampbox"><Stamp code={letter.country} tilt={2.5} /><Postmark date={letter.created_at} className="pc-postmark" /></div>
+                  <div className="pc-address font-hand" data-testid="postcard-address"><p>To a stranger,</p><p>somewhere at sea,</p><p>wherever this finds you.</p></div>
+                </div>
+              </div>
+            </>
+          ))}
+          <Curl side="l" x={lx} opacity={curlOp} /><Curl side="r" x={rx} opacity={curlOp} />
+        </div>
+        {letter && !veiled && (
+          <motion.div initial={false} animate={{ opacity: open ? 1 : 0 }} transition={{ duration: 0.4, delay: open ? 0.5 : 0 }} className="pc-actions space-y-2">
+            <CardActions letter={letter} onReply={() => setReply(true)} onSave={save} onClose={onClose} />
+            {letter.heavy && <NeedSupportLink className="ho-support" />}
+          </motion.div>
+        )}
       </motion.article>
       </motion.div>
       {letter && <ReplyDialog open={reply} onOpenChange={setReply} letter={letter} />}

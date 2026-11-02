@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { http, errMsg } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { SupportPanel, careCode } from "@/components/SupportPanel";
+import { StampPicker } from "@/components/StampPicker";
 
 const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "Hope", "Regrets", "Unspoken Words", "Random Thoughts"];
 const DRAFT = "lts_draft";
@@ -19,6 +20,7 @@ export default function Write() {
   const navigate = useNavigate();
   const [d, setD] = useState(loadDraft);
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState(null);
   const [stage, setStage] = useState(null);
   const [care, setCare] = useState(null);
   const reduced = useStore((s) => s.prefs.reducedMotion);
@@ -31,7 +33,7 @@ export default function Write() {
     if (!valid) { toast.error("Your letter can't be empty."); return; }
     setBusy(true); setCare(null);
     try {
-      const { data } = await http.post("/letters", { title: d.title, content: d.content, category: d.category || null, crisis_choice: choice || null });
+      const { data } = await http.post("/letters", { title: d.title, content: d.content, category: d.category || null, crisis_choice: choice || null, country: country || "SEA" });
       localStorage.removeItem(DRAFT);
       if (data.held) { setCare("held"); setBusy(false); return; }
       if (data.status === "private") { toast.success("Kept private in My Bottles. Only you can see it."); navigate("/bottles?tab=letters"); return; }
@@ -90,6 +92,7 @@ export default function Write() {
             </SelectContent>
           </Select>
         </div>
+        <StampPicker value={country} onChange={setCountry} />
         <div className="flex gap-3 items-start text-xs sm:text-sm text-[#F8F5EF]/75" data-testid="write-privacy-reminder">
           <Lock className="w-4 h-4 text-[#F2E5D7] shrink-0 mt-0.5" strokeWidth={1.5} />
           <p>Your letter will be shared anonymously. Never include personal information you don't want strangers to see.</p>
