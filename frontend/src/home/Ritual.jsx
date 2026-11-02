@@ -45,8 +45,8 @@ export function Ritual({ stage, dir, onSkip, onPull, getPoint }) {
   return (
     <div className="rt-layer" data-testid="ritual-layer" data-stage={stage || ""}>
       {bow && <Bow state={bow} onPull={onPull} getPoint={getPoint} />}
-      <AnimatePresence mode="wait">
-        {hint && (
+      <AnimatePresence>
+        {hint && stage !== "open" && (
           <motion.p key={stage} className={`rt-hint rt-hint-${stage} font-hand`} data-testid="ritual-hint"
             initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}>
             {hint}

@@ -47,6 +47,7 @@ class SoundEngine {
   ctx = null;
   buffers = {};
   loading = {};
+  failed = new Set();
   playing = new Map();
   dipped = false;
   lastTink = 0;
@@ -78,10 +79,21 @@ class SoundEngine {
 
   load(name, file) {
     if (this.buffers[name]) return Promise.resolve(this.buffers[name]);
-    return (this.loading[name] ||= fetch(BASE + file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej)))
-      .then((buf) => (this.buffers[name] = buf))
-      .catch(() => { delete this.loading[name]; return null; }));
+    if (this.failed.has(file)) return Promise.resolve(null);
+    return (this.loading[name] ||= (async () => {
+      try {
+        const r = await fetch(BASE + file);
+        const type = r.headers.get("content-type") || "";
+        if (!r.ok || !type.startsWith("audio/")) throw new Error(`${r.status} ${type || "no type"}`);
+        const bytes = await r.arrayBuffer();
+        const buf = await new Promise((res, rej) => { const p = this.ctx.decodeAudioData(bytes, res, rej); p?.catch?.(rej); });
+        return (this.buffers[name] = buf);
+      } catch (e) {
+        this.failed.add(file);
+        console.warn(`Sound skipped: ${file} (${e?.message || "could not decode"})`);
+        return null;
+      } finally { delete this.loading[name]; }
+    })());
   }
 
   ramp(param, v, secs) {
@@ -191,6 +203,8 @@ class SoundEngine {
     this.loadSea(L.sea).then((buf) => {
       if (!buf || this.letterMode !== e) return;
       this.crossfade(L.sea, 3, L.gain);
+      Object.keys(this.layers).forEach((k) => !(L.layers || {})[k] && this.layerTo(k, 0, 3));
+      this.lp.frequency.cancelScheduledValues(this.ctx.currentTime);
       this.lpOverride = L.lp || null; if (L.lp) this.lp.frequency.setTargetAtTime(L.lp, this.ctx.currentTime, 1);
       for (const [k, v] of Object.entries(L.layers || {})) this.layerTo(k, v, 4);
       if (L.then) this.letterTimer = setTimeout(() => this.loadSea(L.then.sea).then((b2) => {

@@ -11,7 +11,7 @@ const Seal = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="w
 
 export const MadeWithEmergent = ({ className = "" }) => (
   <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer" data-testid="made-with-emergent-link"
-    className={`nav-frost hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tracking-wide text-[#F8F5EF]/55 hover:text-[#F8F5EF]/90 transition-colors ${className}`}>
+    className={`nav-frost hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tracking-wide text-[#F8F5EF]/55 hover:text-[#F8F5EF]/90 transition-colors ${className}`}>
     <span className="w-1 h-1 rounded-full bg-[#D99A78]/80" /> Made with Emergent
   </a>
 );
@@ -75,7 +75,6 @@ export const CompassIcon = () => (
     <g className="needle"><path d="M14.8 9.2 13 13l-3.8 1.8L11 11z" /><circle cx="12" cy="12" r=".6" fill="currentColor" /></g>
   </svg>
 );
-const StampBadge = ({ n, testid }) => (n > 0 ? <span data-testid={testid} className="stamp-badge">{n > 99 ? "99+" : n}</span> : null);
 
 const useNavCounts = () => {
   const c = useStore((s) => s.counts);
@@ -114,7 +113,7 @@ function NavItems({ tab }) {
         const id = (tab ? short : label).toLowerCase().replace(/\s+/g, "-");
         return (
           <NavItem key={to} to={to} tab={tab} label={tab ? short : label} Icon={Icon} testid={`${pre}-${id === "my-bottles" ? "bottles" : id}`} waveId={`${pre}-wave`}
-            seal={key === "stamps" ? <StampBadge n={counts.stamps} testid={`${pre}-stamps-badge`} /> : key ? <Seal n={counts[key]} testid={`${pre}-${key}-seal`} /> : null} />
+            seal={key === "stamps" ? <Seal n={counts.stamps} testid={`${pre}-stamps-badge`} /> : key ? <Seal n={counts[key]} testid={`${pre}-${key}-seal`} /> : null} />
         );
       })}
     </LayoutGroup>

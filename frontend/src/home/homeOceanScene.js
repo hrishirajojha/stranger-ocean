@@ -891,7 +891,69 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     drops.forEach((d, i) => { if (d.w > 0) { d.y -= dropV[i] * dt; d.w = Math.max(0, d.w - dt / 2.8); } });
   }
 
-  const aboveOnly = [skyDome, overlay, water, sunGlow];
+  // ---------- Sparkles: HDR points where ripple facets mirror the sun (bloomed + star rays in composite) ----------
+  const SPK = isMobile ? 250 : 600;
+  const spkGeo = new THREE.BufferGeometry();
+  const spkPos = new Float32Array(SPK * 3), spkB = new Float32Array(SPK), spkS = new Float32Array(SPK);
+  spkGeo.setAttribute("position", new THREE.BufferAttribute(spkPos, 3));
+  spkGeo.setAttribute("aB", new THREE.BufferAttribute(spkB, 1));
+  spkGeo.setAttribute("aS", new THREE.BufferAttribute(spkS, 1));
+  const spkMat = new THREE.ShaderMaterial({
+    uniforms: { cGl: { value: new THREE.Color() }, pxs: { value: 1 }, amt: { value: 1 } },
+    vertexShader: `attribute float aB, aS; uniform float pxs; varying float vB;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vB = aB;
+        gl_PointSize = aB > 0.002 ? clamp(aS * pxs / -mv.z, 7.0, 42.0) * (0.6 + 0.4 * aB) : 0.0;
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 cGl; uniform float amt; varying float vB;
+      void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);
+        float core = exp(-r * r * 40.0), halo = exp(-r * r * 6.0) * 0.18;
+        float rays = (exp(-abs(p.x) * 26.0) + exp(-abs(p.y) * 26.0)) * (1.0 - smoothstep(0.2, 1.0, r)) * 0.55;
+        float k = (core * 2.2 + halo + rays) * vB * amt; if (k < 0.002) discard;
+        gl_FragColor = vec4(cGl * k, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const sparkles = new THREE.Points(spkGeo, spkMat);
+  sparkles.frustumCulled = false; sparkles.renderOrder = 2; scene.add(sparkles);
+  const spk = Array.from({ length: SPK }, () => ({ x: 0, z: 0, life: 0, age: 1, tx: 0, tz: 0, s: 1 }));
+  const spkW = { x: 0, z: 0, h: 0, nx: 0, ny: 1, nz: 0 }, hV = new THREE.Vector3(), toC = new THREE.Vector3();
+  const facetTilt = (x0, z0, tx, tz) => {
+    const w = wave(x0, z0, t, spkW), x = x0 + w.x, y = w.h + 0.01, z = z0 + w.z;
+    toC.set(camera.position.x - x, camera.position.y - y, camera.position.z - z).normalize();
+    hV.copy(toC).add(sun).normalize();
+    return Math.hypot(hV.x - w.nx - tx, hV.y - w.ny, hV.z - w.nz - tz);
+  };
+  function spawnSpark(p) {
+    const l = Math.hypot(sun.x, sun.z) || 1, dx = sun.x / l, dz = sun.z / l;
+    let best = Infinity;
+    for (let k = 0; k < 6; k++) {
+      const d = 1.2 + 34 * Math.pow(Math.random(), 1.6), lat = (Math.random() * 2 - 1) * (0.5 + d * (0.2 + 0.12 * duskK));
+      const x = camera.position.x + dx * d - dz * lat, z = camera.position.z + dz * d + dx * lat;
+      const tx = (Math.random() * 2 - 1) * 0.25, tz = (Math.random() * 2 - 1) * 0.25, tl = facetTilt(x, z, tx, tz);
+      if (tl < best) { best = tl; p.x = x; p.z = z; p.tx = tx; p.tz = tz; }
+    }
+    p.life = (0.15 + Math.random() * 0.45) * (reduceMotion ? 3 : 1); p.age = 0; p.s = 0.5 + Math.random();
+  }
+  let spkInit = false;
+  function stepSparkles(dt) {
+    if (!spkInit) { spkInit = true; spk.forEach((p) => { spawnSpark(p); p.age = Math.random() * p.life; }); }
+    const maxT = 0.34 + 0.1 * duskK, storm = Math.min(1, wx.dark + 0.35 * lf.dark);
+    const n = Math.round(SPK * (level >= LIGHT ? 0.6 : 1));
+    spkGeo.setDrawRange(0, n);
+    for (let i = 0; i < n; i++) {
+      const p = spk[i];
+      p.age += dt; if (p.age >= p.life) spawnSpark(p);
+      const tilt = facetTilt(p.x, p.z, p.tx, p.tz), x = p.x + spkW.x, y = spkW.h + 0.01, z = p.z + spkW.z;
+      const m = Math.max(0, 1 - tilt / maxT), env = Math.sin(Math.PI * Math.min(1, p.age / p.life));
+      spkPos[i * 3] = x; spkPos[i * 3 + 1] = y; spkPos[i * 3 + 2] = z;
+      spkB[i] = m * Math.sqrt(m) * env; spkS[i] = p.s;
+    }
+    spkGeo.attributes.position.needsUpdate = true; spkGeo.attributes.aB.needsUpdate = true; spkGeo.attributes.aS.needsUpdate = true;
+    { const g = waterMat.uniforms.cGlint.value, m = Math.max(g.r, g.g, g.b); spkMat.uniforms.cGl.value.setRGB(m, m, m).lerp(g, 0.35).multiplyScalar(0.55); }
+    spkMat.uniforms.pxs.value = 24 * renderer.getPixelRatio() * (window.innerHeight / 800);
+    spkMat.uniforms.amt.value = glitterAmt * (1 - 0.85 * storm) * (1 + 0.5 * lf.glit) * Math.min(1.3, 1.1 + sun.y * 1.0) * (1 + 0.4 * duskK);
+  }
+
+  const aboveOnly = [skyDome, overlay, water, sunGlow, sparkles];
 
   // ---------- Letters on bottles + live arrivals ----------
   let letters = [];
@@ -1054,6 +1116,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
     overlayMat.uniforms.time.value = t;
     compMat.uniforms.time.value = t;
     updateWaterline(cs, dt);
+    stepSparkles(dt);
 
     shafts.children.forEach((g, i) => {
       g.rotation.y = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z);
@@ -1068,7 +1131,7 @@ export function createHomeOcean({ THREE, canvas, tipEl, reduceMotion, startLight
   }
   applyLevel(startLevel());
   raf = requestAnimationFrame(frame);
-  if (/[?&]debug=1/.test(window.location.search)) window.__ocean = { water: waterMat.uniforms, level: () => level, sample: (pts) => new Promise((res) => { sampleReq = { pts, res }; }) };
+  if (/[?&]debug=1/.test(window.location.search)) window.__ocean = { water: waterMat.uniforms, spark: () => ({ on: Array.from(spkB).filter((b) => b > 0.3).length, any: Array.from(spkB).filter((b) => b > 0.01).length, amt: spkMat.uniforms.amt.value, c: spkMat.uniforms.cGl.value.toArray() }), level: () => level, sample: (pts) => new Promise((res) => { sampleReq = { pts, res }; }) };
 
   return {
     switchTo,

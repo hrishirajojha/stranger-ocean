@@ -11,6 +11,7 @@ import { sound } from "@/lib/sound";
 import { seaMood } from "@/lib/seaMood";
 import { Ritual, Keepsake, keepsakeFor } from "./Ritual";
 import { collectStamp } from "@/lib/stampBook";
+import { PostcardBody, inkTime } from "@/components/Postcard";
 import { loadThree147 } from "./loadThree147";
 import { createHomeOcean } from "./homeOceanScene";
 import FallbackOcean from "@/components/FallbackOcean";
@@ -26,29 +27,6 @@ const grainUrl = () => {
 };
 
 const isSheet = () => window.matchMedia("(max-width: 640px)").matches;
-const splitLines = (text = "") => text.split(/\n+/).map((p) => p.split(/(?<=[.!?])\s+/));
-
-function LetterText({ letter, shown }) {
-  const [all, setAll] = useState(false);
-  useEffect(() => { if (!shown) setAll(false); }, [shown]);
-  const paras = splitLines(letter.content), total = paras.reduce((s, p) => s + p.length, 0) + 2;
-  const step = Math.min(0.22, 1.5 / total);
-  let n = 0;
-  const ic = `ink ${shown ? "ink-on" : ""}`, d = () => ({ animationDelay: `${(n++) * step}s` });
-  return (
-    <div className={all ? "ink-all" : ""} onClick={() => setAll(true)} data-testid="home-letter-ink">
-      {letter.title && <h2 className={`pc-title ${ic}`} style={d()} data-testid="home-letter-title">{letter.title}</h2>}
-      <div id="hoLetterText" data-testid="home-letter-text" className="ho-text">
-        {paras.map((sentences, i) => (
-          <p key={i}>{sentences.map((s, j) => <span key={j} className={ic} style={d()}>{s}{" "}</span>)}</p>
-        ))}
-      </div>
-      <p className={`ho-from ${ic}`} style={d()} data-testid="home-letter-from">— {letter.author}</p>
-    </div>
-  );
-}
-const inkTime = (letter) => { const t = splitLines(letter?.content).reduce((s, p) => s + p.length, 0) + 2; return Math.min(2, t * Math.min(0.22, 1.5 / t) + 0.45); };
-
 function CardActions({ letter, onReply, onSave, onClose }) {
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="home-letter-actions">
@@ -119,17 +97,7 @@ function LetterCard({ letter, u, open, reduce, onClose, onLetter }) {
             </motion.div>
           ) : (
             <>
-              <header className="pc-head" data-testid="postcard-header">
-                <span>Carte Postale</span>
-                <svg viewBox="0 0 160 10" aria-hidden><path d="M6 5 H62 M98 5 H154 M70 5 q5 -5 10 0 q5 5 10 0 M66 5 l2 -2 l2 2 l-2 2 Z M90 5 l2 -2 l2 2 l-2 2 Z" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" /></svg>
-              </header>
-              <div className="pc-grid">
-                <div className="pc-left"><LetterText letter={letter} shown={open} />{keep && open && <Keepsake kind={keep} />}</div>
-                <div className="pc-right">
-                  <div className={`pc-stampbox ${open ? "pc-press" : "pc-unpressed"}`} style={{ animationDelay: `${inkTime(letter)}s` }}><Stamp code={letter.country} tilt={2.5} /><Postmark date={letter.created_at} className="pc-postmark" /></div>
-                  <div className="pc-address font-hand" data-testid="postcard-address"><p>To a stranger,</p><p>somewhere at sea,</p><p>wherever this finds you.</p></div>
-                </div>
-              </div>
+              <PostcardBody letter={letter} shown={open} keep={keep && open ? keep : null} pressed={open} />
             </>
           ))}
           <Curl side="l" x={lx} opacity={curlOp} /><Curl side="r" x={rx} opacity={curlOp} />

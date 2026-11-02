@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Flag, Heart, MoreHorizontal, MessageSquare, X, Ban } from "lucide-react";
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Flag, Heart, MoreHorizontal, X, Ban } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { http, errMsg } from "@/lib/api";
 import { ReplyDialog, ReportDialog } from "./Dialogs";
 import { ContentNote, NeedSupportLink } from "./SupportPanel";
+import { PcFrame } from "./Stamp";
+import { PostcardBody } from "./Postcard";
 
 export const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 export const ago = (iso) => {
@@ -14,15 +16,6 @@ export const ago = (iso) => {
   if (d < 86400) return `${Math.round(d / 3600)} hours ago`;
   if (d < 86400 * 30) return `${Math.round(d / 86400)} days ago`;
   return fmtDate(iso);
-};
-
-const torn = () => {
-  const pts = [], j = (a) => (Math.random() * a).toFixed(2);
-  for (let i = 0; i <= 24; i++) pts.push(`${(i / 24) * 100}% ${j(1.6)}%`);
-  for (let i = 1; i <= 24; i++) pts.push(`${100 - +j(1.8)}% ${(i / 24) * 100}%`);
-  for (let i = 23; i >= 0; i--) pts.push(`${(i / 24) * 100}% ${100 - +j(1.6)}%`);
-  for (let i = 23; i >= 1; i--) pts.push(`${j(1.8)}% ${(i / 24) * 100}%`);
-  return `polygon(${pts.join(",")})`;
 };
 
 export const StrangerAvatar = ({ name = "", light }) => {
@@ -36,15 +29,35 @@ export const StrangerAvatar = ({ name = "", light }) => {
   );
 };
 
-export function TornParchment({ children, className = "", testid }) {
-  const clip = useMemo(torn, []);
+function Actions({ letter, onReply, onToggle, onReport, onBlock, onNext }) {
   return (
-    <div className="torn-wrap">
-      <div data-testid={testid} className={`parchment torn ${className}`} style={{ clipPath: clip }}>{children}</div>
+    <div className="flex flex-wrap items-center gap-3" data-testid="letter-actions">
+      {letter.is_mine ? <span className="ho-btn ho-btn-text" data-testid="letter-is-mine">This is your letter, floating out there.</span> : (
+        <>
+          <button type="button" onClick={onReply} className="ho-btn ho-btn-fill" data-testid="letter-reply-button">Reply</button>
+          <button type="button" onClick={() => onToggle("save")} className="ho-btn ho-btn-line" aria-pressed={!!letter.saved} data-testid="letter-save-button">
+            {letter.saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}{letter.saved ? "Saved" : "Save"}
+          </button>
+          <button type="button" onClick={() => onToggle("touch")} aria-pressed={!!letter.touched} aria-label="This touched me" title="This touched me" className="ho-btn ho-btn-icon" data-testid="letter-touched-button">
+            <Heart className="w-4 h-4" fill={letter.touched ? "#e0564b" : "none"} stroke={letter.touched ? "#e0564b" : "currentColor"} strokeWidth={1.6} />
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button data-testid="letter-more-button" aria-label="More actions" className="ho-btn ho-btn-icon"><MoreHorizontal className="w-4 h-4" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="glass-strong border-white/10 text-[#F8F5EF]">
+              <DropdownMenuItem data-testid="letter-menu-report" onClick={onReport}><Flag className="w-4 h-4 mr-2" /> Report letter</DropdownMenuItem>
+              <DropdownMenuItem data-testid="letter-block-author-button" onClick={onBlock}><Ban className="w-4 h-4 mr-2" /> Block this stranger</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
+      {onNext && <button data-testid="letter-next-button" onClick={onNext} className="ho-btn ho-btn-text md:hidden">Next <ChevronRight className="w-4 h-4" /></button>}
     </div>
   );
 }
 
+// Shows a letter as the same postcard used in the ocean reader.
 export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemoved }) {
   const [reply, setReply] = useState(false);
   const [report, setReport] = useState(false);
@@ -55,7 +68,7 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
     try {
       if (kind === "save") {
         const { data } = letter.saved ? await http.delete(`/letters/${letter.id}/save`) : await http.post(`/letters/${letter.id}/save`);
-        if (data.saved) { toast.success("Saved to My Bottles"); }
+        if (data.saved) toast.success("Saved to My Bottles");
         onChange?.({ ...letter, saved: data.saved });
       } else {
         const { data } = await http.post(`/letters/${letter.id}/touch`);
@@ -72,7 +85,6 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
     } catch (e) { toast.error(errMsg(e)); }
   };
 
-  const paragraphs = letter.content.split(/\n+/);
   const Arrow = ({ dir, onClick, testid }) => (
     <button data-testid={testid} onClick={onClick} aria-label={dir === "l" ? "Previous letter" : "Next letter"}
       className="hidden md:flex absolute top-1/2 -translate-y-1/2 w-12 h-12 rounded-full icon-pill !p-0 justify-center z-10"
@@ -82,84 +94,25 @@ export function LetterReader({ letter, onClose, onNext, onPrev, onChange, onRemo
   );
 
   return (
-    <motion.div
-      data-testid="letter-reader"
-      className="relative w-full max-w-2xl mx-auto flex flex-col"
+    <motion.div data-testid="letter-reader" className="relative w-full max-w-[760px] mx-auto flex flex-col"
       drag={onNext ? "x" : false} dragConstraints={{ left: 0, right: 0 }} dragElastic={0.22} dragSnapToOrigin
       onDragEnd={(_, info) => { if (onNext && info.offset.x < -110) onNext(); else if (info.offset.x > 110) (onPrev || onNext)?.(); }}
-      style={{ touchAction: "pan-y" }}
-    >
+      style={{ touchAction: "pan-y" }}>
       {onPrev && <Arrow dir="l" onClick={onPrev} testid="letter-prev-button" />}
       {onNext && <Arrow dir="r" onClick={onNext} testid="letter-next-arrow" />}
-      <motion.div initial={{ scaleY: 0.05, opacity: 0, y: 30 }} animate={{ scaleY: 1, opacity: 1, y: 0 }}
-        transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: "top center" }}>
-        <TornParchment className="px-7 py-9 sm:px-14 sm:py-14">
-          {onClose && (
-            <button data-testid="letter-close-button" onClick={onClose} aria-label="Return to the ocean" className="absolute top-5 right-5 p-2 rounded-full text-[#2C221E]/60 hover:text-[#2C221E] hover:bg-black/5 transition-colors z-10">
-              <X className="w-5 h-5" />
-            </button>
-          )}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55, duration: 0.8 }}>
-            <div className="flex items-center justify-center gap-3 mb-7">
-              <StrangerAvatar name={letter.author} />
-              <div className="text-left">
-                <p data-testid="letter-author" className="font-hand text-lg text-[#2C221E]">{letter.author}</p>
-                <p className="text-[11px] text-[#2C221E]/55">{ago(letter.created_at)}{letter.category && <> · <span data-testid="letter-category">{letter.category}</span></>}</p>
-              </div>
-              {letter.is_demo && <span className="text-[9px] uppercase tracking-widest text-[#2C221E]/45 border border-[#2C221E]/20 rounded-full px-2 py-0.5 ml-1" data-testid="letter-demo-badge">Demo</span>}
-            </div>
-            {letter.title && <h2 data-testid="letter-title" className="font-head text-3xl sm:text-4xl leading-tight mb-5 text-[#2C221E] text-center">{letter.title}</h2>}
-            {veiled ? <ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onNext || onClose} /> : (
-              <div data-testid="letter-content" className="font-letter text-[18px] sm:text-[21px] leading-[1.75] text-[#2C221E] max-h-[44dvh] sm:max-h-[46vh] overflow-y-auto pr-1 space-y-5">
-                {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-              </div>
-            )}
-            <div className="flex items-center justify-between mt-6">
-              {letter.heavy && !veiled ? <NeedSupportLink className="text-[#2C221E]/60 hover:text-[#2C221E]" /> : <span />}
-              <p className="text-[11px] text-[#2C221E]/45">{fmtDate(letter.created_at)}</p>
-            </div>
-          </motion.div>
-        </TornParchment>
-      </motion.div>
-
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} className="mt-5 flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
-        {letter.is_mine ? (
-          <span className="icon-pill" data-testid="letter-is-mine">This is your letter, floating out there.</span>
-        ) : (
-          <>
-            <button data-testid="letter-touched-button" onClick={() => toggle("touch")} aria-pressed={letter.touched} className="icon-pill max-sm:flex-col max-sm:!px-3 max-sm:!py-2 max-sm:text-[10px]">
-              <Heart className={`w-4 h-4 ${letter.touched ? "text-[#e0564b]" : ""}`} fill={letter.touched ? "#e0564b" : "none"} strokeWidth={1.6} />This touched me
-            </button>
-            <button data-testid="letter-reply-button" onClick={() => setReply(true)} className="icon-pill max-sm:flex-col max-sm:!px-3 max-sm:!py-2 max-sm:text-[10px]">
-              <MessageSquare className="w-4 h-4" strokeWidth={1.6} />Send a Reply
-            </button>
-            <button data-testid="letter-save-button" onClick={() => toggle("save")} className="icon-pill max-sm:flex-col max-sm:!px-3 max-sm:!py-2 max-sm:text-[10px]">
-              {letter.saved ? <BookmarkCheck className="w-4 h-4 text-[#D99A78]" /> : <Bookmark className="w-4 h-4" strokeWidth={1.6} />}{letter.saved ? "Saved" : "Save"}
-            </button>
-            <button data-testid="letter-report-button" onClick={() => setReport(true)} className="icon-pill max-sm:hidden">
-              <Flag className="w-4 h-4" strokeWidth={1.6} />Report
-            </button>
-          </>
-        )}
-        {onNext && (
-          <button data-testid="letter-next-button" onClick={onNext} className="icon-pill md:hidden max-sm:flex-col max-sm:!px-3 max-sm:!py-2 max-sm:text-[10px]">
-            <ChevronRight className="w-4 h-4" />Next
-          </button>
-        )}
-        {!letter.is_mine && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button data-testid="letter-more-button" aria-label="More actions" className="icon-pill !px-3"><MoreHorizontal className="w-4 h-4" /></button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="glass-strong border-white/10 text-[#F8F5EF]">
-              <DropdownMenuItem data-testid="letter-menu-report" onClick={() => setReport(true)}><Flag className="w-4 h-4 mr-2" /> Report letter</DropdownMenuItem>
-              <DropdownMenuItem data-testid="letter-block-author-button" onClick={block}><Ban className="w-4 h-4 mr-2" /> Block this stranger</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </motion.div>
+      <motion.article initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="pc pc-page" data-testid="letter-postcard">
+        <div className="pc-paper" data-testid="postcard-paper">
+          <PcFrame />
+          {onClose && <button data-testid="letter-close-button" onClick={onClose} aria-label="Return to the ocean" className="ho-x"><X className="w-5 h-5" /></button>}
+          {veiled ? <div className="pc-note"><ContentNote crisis={letter.crisis} onReveal={() => setShownId(letter.id)} onSkip={onNext || onClose} /></div> : <PostcardBody letter={letter} />}
+          <span className="pc-salt" aria-hidden />
+        </div>
+        <div className="pc-actions space-y-2">
+          <Actions letter={letter} onReply={() => setReply(true)} onToggle={toggle} onReport={() => setReport(true)} onBlock={block} onNext={onNext} />
+          {letter.heavy && !veiled && <NeedSupportLink className="ho-support" />}
+        </div>
+      </motion.article>
       {onNext && <p className="md:hidden text-center text-[11px] text-[#F8F5EF]/70 mt-2">Swipe the letter to discover another</p>}
-
       <ReplyDialog open={reply} onOpenChange={setReply} letter={letter} />
       <ReportDialog open={report} onOpenChange={setReport} url={`/letters/${letter.id}/report`} onDone={onRemoved} />
     </motion.div>

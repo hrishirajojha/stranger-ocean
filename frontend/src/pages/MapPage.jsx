@@ -52,19 +52,15 @@ const Compass = () => (
   </g>
 );
 
-function WorldMap({ book }) {
+function WorldMap({ book, onOpen }) {
   const [atlas, setAtlas] = useState(null);
-  const [tip, setTip] = useState(null);
   const [v, bind, reset] = usePanZoom();
   useEffect(() => { loadAtlas().then(setAtlas); }, []);
   const got = useMemo(() => Object.fromEntries(book.filter((b) => b.country !== "SEA").map((b) => [String(numericId(b.country)).padStart(3, "0"), b])), [book]);
-  const show = (e, f) => {
-    const b = got[f.id], r = e.currentTarget.ownerSVGElement.getBoundingClientRect();
-    setTip({ x: e.clientX - r.left, y: e.clientY - r.top, name: b ? countryName(b.country) : f.name, text: b ? `${plural(b.count, "stamp")} · ${plural(b.letters.length, "letter")} read` : "Not yet collected" });
-  };
+
   return (
     <div className="map-frame relative" data-testid="stamp-map">
-      <svg viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} onPointerLeave={() => setTip(null)} role="img" aria-label="World map of the stamps you've collected">
+      <svg viewBox={`0 0 ${W} ${H}`} className="map-svg" {...bind} role="img" aria-label="World map of the stamps you've collected">
         <defs>
           <filter id="mapGrain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="5" /><feColorMatrix values="0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0 0.2 0 0 0 -1.2 0.5" /></filter>
         </defs>
@@ -75,7 +71,7 @@ function WorldMap({ book }) {
           {atlas?.features.map((f) => {
             const b = got[f.id];
             return <path key={f.id + f.name} d={f.d} fill={b ? stampFor(b.country).frame : "#e9dcbf"} fillOpacity={b ? 0.78 : 1} stroke="#b9ab92" strokeWidth={0.45 / v.k}
-              onPointerEnter={(e) => show(e, f)} onPointerMove={(e) => show(e, f)} onClick={(e) => show(e, f)} data-testid={b ? `map-country-${b.country}` : undefined} className="map-land" />;
+              onClick={b ? () => onOpen(b) : undefined} style={b ? { cursor: "pointer" } : undefined} data-testid={b ? `map-country-${b.country}` : undefined} className="map-land" />;
           })}
           {atlas && <path d={atlas.border} fill="none" stroke="#b9ab92" strokeWidth={0.5 / v.k} />}
           {atlas?.features.filter((f) => got[f.id] && isFinite(f.c[0])).map((f) => (
@@ -88,18 +84,17 @@ function WorldMap({ book }) {
         <Compass />
         <rect width={W} height={H} filter="url(#mapGrain)" opacity="0.35" pointerEvents="none" style={{ mixBlendMode: "multiply" }} />
       </svg>
-      {tip && <div className="map-tip" style={{ left: tip.x, top: tip.y }} data-testid="map-tooltip"><b>{tip.name}</b><span>{tip.text}</span></div>}
       {v.k > 1.01 && <button type="button" className="map-reset" onClick={reset} data-testid="map-reset">Reset view</button>}
     </div>
   );
 }
 
-function Album({ book, onOpen }) {
+function Album({ book, onOpen, glow }) {
   const [sort, setSort] = useState("recent");
   const list = useMemo(() => [...book].sort(sort === "az" ? (a, b) => countryName(a.country).localeCompare(countryName(b.country)) : (a, b) => (b.last_collected > a.last_collected ? 1 : -1)), [book, sort]);
   return (
     <section className="album-page" data-testid="stamp-album">
-      <div className="flex items-baseline justify-between gap-4 mb-6">
+      <div className="flex flex-col items-start gap-3 mb-6">
         <h2 className="album-title">Stamp album</h2>
         <div className="flex gap-2" data-testid="album-sort">
           <button type="button" className="chip" data-active={sort === "recent"} onClick={() => setSort("recent")} data-testid="album-sort-recent">Most recent</button>
@@ -108,7 +103,7 @@ function Album({ book, onOpen }) {
       </div>
       <div className="album-grid">
         {list.map((b) => (
-          <button type="button" key={b.country} className="album-slot" onClick={() => onOpen(b)} data-testid={`album-stamp-${b.country}`} aria-label={`${countryName(b.country)}, ${plural(b.count, "stamp")}`}>
+          <button type="button" key={b.country} className={`album-slot ${glow === b.country ? "album-glow" : ""}`} onClick={() => onOpen(b)} data-testid={`album-stamp-${b.country}`} aria-label={`${countryName(b.country)}, ${plural(b.count, "stamp")}`}>
             <Stamp code={b.country} tilt={stampTilt(b.country) * 0.6} />
             {b.count > 1 && <span className="album-count" data-testid={`album-count-${b.country}`}>×{b.count}</span>}
           </button>
@@ -142,14 +137,24 @@ function StampDetail({ b, onClose }) {
 export default function MapPage() {
   const book = useStamps((s) => s.book);
   const [open, setOpen] = useState(null);
+  const [glow, setGlow] = useState(null);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const fromMap = (b) => {
+    const el = document.querySelector(`[data-testid="album-stamp-${b.country}"]`);
+    if (!el) return setOpen(b);
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setGlow(b.country); clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setOpen(b); timer.current = setTimeout(() => setGlow(null), 400); }, 1100);
+  };
   useEffect(() => { useStamps.getState().sync(); }, []);
   const { stamps, countries } = stampTotals(book);
   return (
-    <main className="min-h-[100dvh] px-3 pt-24 pb-28 md:px-10 md:pt-28" data-testid="map-page">
+    <main className="min-h-[100dvh] px-3 pt-24 pb-44 md:px-10 md:pt-28" data-testid="map-page">
       <div className="map-sheet max-w-6xl mx-auto">
         <p className="map-progress font-hand" data-testid="map-progress">{plural(stamps, "stamp")} · {countries} {countries === 1 ? "country" : "countries"} of 195</p>
-        <WorldMap book={book} />
-        {book.length ? <Album book={book} onOpen={setOpen} /> : (
+        <WorldMap book={book} onOpen={fromMap} />
+        {book.length ? <Album book={book} onOpen={setOpen} glow={glow} /> : (
           <div className="map-empty" data-testid="map-empty">
             <p className="font-hand">Every letter you read brings a stamp from where it was written. Open a bottle to start your collection.</p>
             <Link to="/ocean" className="ho-btn ho-btn-fill" data-testid="map-go-ocean">Go to the ocean</Link>
