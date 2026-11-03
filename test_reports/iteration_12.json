@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the map/album stamp fix on the preview build (desktop 1920x1080). Everything requested works except one step: the review asked to collect a stamp by reading a letter opened from /discover, but /letter/:id (LetterPage) never collects a stamp. The same live-update flow works when the letter comes from an Ocean bottle. Results: (1) With the seeded token, the header shows '5 stamps · 3 countries of 195'. The album has exactly album-stamp-IN, album-stamp-IS and album-stamp-JP, so the 'in-lotus' variant was merged into one India entry with x3. map-country-IN/JP/IS are filled (#b5694a, #9c5b52, #6f8796) and each of map-pin-IN/JP/IS appears once. (2) Hover: India '3 stamps', Japan '1 stamp', Iceland '1 stamp'. An uncollected Afghanistan (hit while aiming at Pakistan's bounding-box centre) and China show 'Not yet collected'. (3) The India detail says '3 stamps' and lists 3 letters. The Iceland detail renders the map-shape art (5 paths in the svg) and says '1 stamp'. (4) A new visitor (lts_test only) opening /map directly sees '0 stamps · 0 countries of 195' and map-empty, with no errors. Navigating in-app to /discover, opening a letter and scrolling to the end gives NO 'Stamp collected' toast, and the map stays at 0. Navigating in-app to /ocean, tapping a bottle (instantOpen pref) shows the toast 'Stamp collected: UAE' (UK and Turkey in other runs). Clicking the Map nav link without a reload then shows '1 stamp · 1 country of 195', album-stamp-AE, map-country-AE filled #b9924d, map-pin-AE, and hover 'UAE' '1 stamp'. The Map nav badge showed 1 before navigating. No page errors or console errors in any run.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Discover -> /letter/:id read -> stamp", "issue": "Reading a letter on /letter/:id (opened from Discover, notifications or the stamp detail links) never collects a stamp. collectStamp() is only called in home/HomeOcean.jsx:72. This may be intended (stamps only from bottles), but the review request expected a 'Stamp collected' toast from Discover. Discover is also not in the nav, so it can only be reached by URL.", "affected_selectors": ["[data-testid^=discover-letter-]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Decide whether reading a letter on /letter/:id (LetterPage/LetterReader) should collect a stamp. If yes, call collectStamp(letter) after the letter has been read, as HomeOcean does, skipping own letters and unopened content-note (heavy) letters."
+  ],
+  "critical_code_review_comments": [
+    "stampBook.normalizeBook: count is recomputed from letter_ids.length only when entries merge. A single un-merged entry keeps the server's count, so if count and letter_ids ever disagree the album and the map could differ. Consider always setting count = letter_ids.length.",
+    "Headless observation, not a bug: after closing an Ocean letter, body[data-reading] stays 'true' for about 35s in headless WebGL while the bottle release animation runs. During that time the canvas covers the nav and nav clicks don't register. On a real GPU this should be short, but if the release animation stalls, the nav stays blocked."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "95% (all map, album, hover, detail and live-update checks pass; the Discover-letter stamp collection step does not)"},
+  "seed_data_creation": "Created 4 new test identities (lts_test=1, is_test) that collected stamps from Ocean letters: GB, TR, AE and one other. I did not run cleanup_test_data.py, so the provided seeded token identity (India x3, Japan, Iceland) is kept.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use add_init_script for lts_test, lts_token and lts_prefs={instantOpen:true}. On /ocean, wait about 12s and click (882,618) to open a bottle. If it shows a content note, click the 'Read letter' button. The stamp toast appears about 2-5s after the letter opens. Close with home-letter-x, then wait_for_function(!document.body.dataset.reading, 90s) before clicking desktop-nav-map with timeout=60000 and no_wait_after=True. The headless main thread is very slow after WebGL. The map atlas needs .map-land > 100. Path data-key is '<numeric id>-<index>' (Pakistan 586-, China 156-). The playbook 'Jev route' instruction does not apply: the app has no such route."
+}
