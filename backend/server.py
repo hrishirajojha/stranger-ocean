@@ -3,6 +3,7 @@ import httpx
 import logging
 import os
 import random
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -389,7 +390,8 @@ async def _stamp_book(uid: str) -> list:
     letters = {d["id"]: d for d in await db.letters.find({"id": {"$in": [r["letter_id"] for r in rows]}}, {"_id": 0, "id": 1, "title": 1, "content": 1}).to_list(5000)}
     book = {}
     for r in rows:
-        b = book.setdefault(r["country"], {"country": r["country"], "count": 0, "first_collected": r["collected_at"], "last_collected": r["collected_at"], "letter_ids": [], "letters": []})
+        c = re.split(r"[-_]", (r.get("country") or "SEA").strip().upper())[0] or "SEA"
+        b = book.setdefault(c, {"country": c, "count": 0, "first_collected": r["collected_at"], "last_collected": r["collected_at"], "letter_ids": [], "letters": []})
         b["count"] += 1
         b["last_collected"] = r["collected_at"]
         b["letter_ids"].append(r["letter_id"])

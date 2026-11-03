@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Stamp } from "@/components/Stamp";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useStamps, stampTotals } from "@/lib/stampBook";
+import { useStamps, stampTotals, collectedIndex } from "@/lib/stampBook";
+import { useStore } from "@/lib/store";
 import { Download, Globe, Minus, Plus, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { makeStampCard, shareStampCard } from "@/lib/stampCard";
@@ -100,7 +101,7 @@ function WorldMap({ book, onCountry }) {
   };
   const { v, bind, zoomStep, focus, reset, isTap, doubleTap } = usePanZoom(svgRef, showHint);
   useEffect(() => { loadAtlas().then(setAtlas); return () => clearTimeout(hintT.current); }, []);
-  const got = useMemo(() => Object.fromEntries(book.filter((b) => b.country !== "SEA").map((b) => [b.country, b])), [book]);
+  const got = useMemo(() => collectedIndex(book), [book]);
   const up = (e) => {
     bind.onPointerUp(e);
     if (!isTap() || doubleTap(e)) return;
@@ -266,7 +267,8 @@ export default function MapPage() {
       timer.current = setTimeout(() => { setOpen(b); timer.current = setTimeout(() => setGlow(null), 400); }, 1100);
     }, 500);
   };
-  useEffect(() => { const st = useStamps.getState(); st.markSeen(); st.sync(); }, []);
+  const sid = useStore((s) => s.me?.stranger_id);
+  useEffect(() => { if (!sid) return; const st = useStamps.getState(); st.markSeen(); st.sync(); }, [sid]);
   const { stamps, countries } = stampTotals(book);
   return (
     <main className="min-h-[100dvh] px-3 page-top pb-44 md:px-10" data-testid="map-page">

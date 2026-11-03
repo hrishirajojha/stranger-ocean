@@ -1,5 +1,6 @@
 import countries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
+import { NUMERIC_TO_ALPHA2 } from "@/lib/isoCodes";
 
 countries.registerLocale(en);
 
@@ -59,8 +60,11 @@ const hash = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777
 const NAMES = { KR: "South Korea", KP: "North Korea", NL: "Netherlands" };
 export const countryName = (code) => (code === "SEA" ? "Somewhere at sea" : NAMES[code] || countries.getName(code, "en", { select: "alias" }) || countries.getName(code, "en") || code);
 export const countryList = () => Object.entries(countries.getNames("en", { select: "official" })).map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
-export const numericId = (code) => countries.alpha2ToNumeric(code);
-export const alpha2FromNumeric = (n) => countries.numericToAlpha2(n);
+const ALPHA2_TO_NUMERIC = Object.fromEntries(Object.entries(NUMERIC_TO_ALPHA2).map(([n, a]) => [a, n]));
+// One country key everywhere: ISO alpha-2, upper-case, variant suffix stripped ("in-lotus" → "IN"); empty → "SEA".
+export const countryKey = (c) => { const k = String(c || "").trim().toUpperCase().split(/[-_]/)[0]; return k === "SEA" || /^[A-Z]{2}$/.test(k) ? k : "SEA"; };
+export const numericId = (code) => ALPHA2_TO_NUMERIC[countryKey(code)];
+export const alpha2FromNumeric = (n) => (n == null || n === "" ? undefined : NUMERIC_TO_ALPHA2[String(n).padStart(3, "0")]);
 export const stampTilt = (code) => ((hash(code || "SEA") % 9) - 4) * 2.2;
 
 export function stampFor(code) {

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { http } from "@/lib/api";
 import { useStore } from "@/lib/store";
+import { countryKey } from "@/lib/stamps";
 
 // The visitor's stamp collection: server is the source of truth (linked to the Stranger identity),
 // cached locally so the album opens instantly, with an offline queue so no stamp is ever lost.
@@ -9,8 +10,22 @@ const qkey = (sid) => `lts_stamp_queue_${sid || "anon"}`;
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const sid = () => useStore.getState().me?.stranger_id;
 
+// Merges entries that share a country key so the map, album, counts and badge all read one shape.
+export const normalizeBook = (book) => {
+  const by = new Map();
+  for (const b of book || []) {
+    const c = countryKey(b.country), cur = by.get(c);
+    if (!cur) { by.set(c, { ...b, country: c, letter_ids: [...b.letter_ids], letters: [...b.letters] }); continue; }
+    const ids = new Set(cur.letter_ids);
+    const extra = b.letters.filter((l) => !ids.has(l.id));
+    by.set(c, { ...cur, count: cur.letter_ids.length + extra.length, letter_ids: [...cur.letter_ids, ...extra.map((l) => l.id)], letters: [...cur.letters, ...extra],
+      first_collected: cur.first_collected < b.first_collected ? cur.first_collected : b.first_collected, last_collected: cur.last_collected > b.last_collected ? cur.last_collected : b.last_collected });
+  }
+  return [...by.values()].sort((a, b) => (b.last_collected > a.last_collected ? 1 : -1));
+};
+
 const addLocal = (book, letter, at) => {
-  const c = letter.country || "SEA";
+  const c = countryKey(letter.country);
   const b = book.find((x) => x.country === c);
   if (b?.letter_ids.includes(letter.id)) return book;
   const entry = { id: letter.id, title: letter.title || "", first_line: (letter.content || "").split("\n")[0].slice(0, 90), collected_at: at };
@@ -27,7 +42,7 @@ export const useStamps = create((set, get) => ({
   hydrate() {
     const s = sid();
     if (get().owner === s && get().loaded) return;
-    set({ book: read(key(s), []), seenAt: read(`${key(s)}_seen`, null), owner: s, loaded: true });
+    set({ book: normalizeBook(read(key(s), [])), seenAt: read(`${key(s)}_seen`, null), owner: s, loaded: true });
   },
   setSeen(at) {
     const cur = get().seenAt;
@@ -40,7 +55,7 @@ export const useStamps = create((set, get) => ({
     get().setSeen(new Date().toISOString());
     try { const { data } = await http.post("/stamps/seen"); get().setSeen(data.seen_at); } catch { /* retried on next visit */ }
   },
-  save(book) { set({ book }); localStorage.setItem(key(get().owner), JSON.stringify(book)); },
+  save(book) { const nb = normalizeBook(book); set({ book: nb }); localStorage.setItem(key(get().owner), JSON.stringify(nb)); },
   async sync() {
     get().hydrate();
     await get().flush();
@@ -85,6 +100,8 @@ export const newStampCount = (book, seenAt) => {
   return book.reduce((n, b) => n + b.letters.filter((l) => new Date(l.collected_at).getTime() > t).length, 0);
 };
 export const stampTotals = (book) => ({ stamps: book.reduce((s, b) => s + b.count, 0), countries: book.filter((b) => b.country !== "SEA").length });
+// Country key → album entry; the single lookup the map fill, pins, hover label and header use.
+export const collectedIndex = (book) => Object.fromEntries(book.filter((b) => b.country !== "SEA").map((b) => [b.country, b]));
 
 if (typeof window !== "undefined") window.addEventListener("online", () => useStamps.getState().sync());
 
