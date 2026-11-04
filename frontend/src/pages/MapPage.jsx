@@ -4,6 +4,7 @@ import { Stamp } from "@/components/Stamp";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useStamps, stampTotals, collectedIndex } from "@/lib/stampBook";
 import { useStore } from "@/lib/store";
+import { TitlePair } from "@/components/Title";
 import { Download, Globe, Minus, Plus, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { makeStampCard, shareStampCard } from "@/lib/stampCard";
@@ -85,7 +86,7 @@ const Compass = () => (
   <g transform="translate(86 418)" opacity="0.35" stroke="#6f5b44" fill="none" strokeWidth="0.8">
     <circle r="34" /><circle r="27" strokeDasharray="1.5 2.5" />
     <path d="M0 -40 L5 -5 L0 0 L-5 -5 Z M0 40 L5 5 L0 0 L-5 5 Z M-40 0 L-5 5 L0 0 L-5 -5 Z M40 0 L5 5 L0 0 L5 -5 Z" fill="#b9ab92" />
-    <text y="-44" textAnchor="middle" fontSize="9" fill="#6f5b44" stroke="none" fontFamily="Newsreader, serif">N</text>
+    <text y="-44" textAnchor="middle" fontSize="9" fill="#6f5b44" stroke="none" fontFamily="Cinzel, serif" fontWeight="600">N</text>
   </g>
 );
 
@@ -185,7 +186,7 @@ function Album({ book, onOpen, glow }) {
   return (
     <section className="album-page" data-testid="stamp-album">
       <div className="flex flex-col items-start gap-3 mb-6">
-        <h2 className="album-title">Stamp album</h2>
+        <h2 className="album-title"><TitlePair text="Stamp Album" /></h2>
         <div className="flex gap-2" data-testid="album-sort">
           <button type="button" className="chip" data-active={sort === "recent"} onClick={() => setSort("recent")} data-testid="album-sort-recent">Most recent</button>
           <button type="button" className="chip" data-active={sort === "az"} onClick={() => setSort("az")} data-testid="album-sort-az">A–Z</button>

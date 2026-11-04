@@ -9,6 +9,7 @@ import { http, errMsg } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { SupportPanel, careCode } from "@/components/SupportPanel";
 import { StampPicker } from "@/components/StampPicker";
+import { TitlePair } from "@/components/Title";
 
 const CATS = ["Love", "Heartbreak", "Family", "Friendship", "Life", "Dreams", "Hope", "Regrets", "Unspoken Words", "Random Thoughts"];
 const DRAFT = "lts_draft";
@@ -24,6 +25,7 @@ export default function Write() {
   const [stage, setStage] = useState(null);
   const [care, setCare] = useState(null);
   const reduced = useStore((s) => s.prefs.reducedMotion);
+  const me = useStore((s) => s.me);
 
   useEffect(() => { localStorage.setItem(DRAFT, JSON.stringify(d)); }, [d]);
   const len = d.content.trim().length;
@@ -58,7 +60,7 @@ export default function Write() {
     <main data-testid="write-page" className="px-4 sm:px-8 page-top pb-32 md:pb-16 max-w-3xl mx-auto">
       <header className="mb-6 md:mb-8 fade-up">
         <button data-testid="write-back-button" onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm text-[#F8F5EF]/80 hover:text-white mb-5 transition-colors"><ArrowLeft className="w-4 h-4" /> Back</button>
-        <h1 className="font-head text-4xl sm:text-5xl lg:text-6xl leading-[1.05]">Write a Letter</h1>
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl leading-[1.05]"><TitlePair text="Write a Letter" /></h1>
         <p className="text-sm md:text-lg text-[#F8F5EF]/80 mt-3 max-w-2xl leading-relaxed">Share what's on your mind. It can be a memory, a feeling, a question, or something you've never said out loud.</p>
       </header>
 
@@ -66,20 +68,30 @@ export default function Write() {
         <label className="block">
           <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Title (optional)</span>
           <input data-testid="write-title-input" value={d.title} maxLength={120} onChange={(e) => setD({ ...d, title: e.target.value })}
-            placeholder="A small thought…" className="w-full rounded-xl bg-white/[0.06] border border-white/15 px-4 py-3 font-head text-xl text-[#F8F5EF] outline-none placeholder:text-[#F8F5EF]/40 focus:border-[#F2E5D7]/60 transition-colors" />
+            placeholder="A small thought…" className="w-full rounded-xl bg-white/[0.06] border border-white/15 px-4 py-3 text-lg text-[#F8F5EF] outline-none placeholder:text-[#F8F5EF]/40 focus:border-[#F2E5D7]/60 transition-colors" />
         </label>
         <label className="block">
           <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Your letter</span>
           <div className="parchment px-5 py-4 sm:px-8 sm:py-6">
             <textarea data-testid="write-content-input" value={d.content} maxLength={MAX} onChange={(e) => setD({ ...d, content: e.target.value })}
               placeholder="Write your letter here…" rows={10}
-              className="parchment-lines w-full bg-transparent font-letter text-[17px] sm:text-lg text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40 min-h-[34dvh]" />
+              className="parchment-lines w-full bg-transparent text-[16px] sm:text-[17px] text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40 min-h-[34dvh]" />
             <div className="flex items-center justify-between text-xs mt-1">
               <span className="text-[#2C221E]/55">Draft saved on this device</span>
               <span data-testid="write-char-count" className={len > MAX - 100 ? "text-[#8B261D]" : "text-[#2C221E]/55"}>{d.content.length}/{MAX}</span>
             </div>
           </div>
         </label>
+        {(d.title.trim() || d.content.trim()) && (
+          <div data-testid="write-preview">
+            <span className="text-xs text-[#F8F5EF]/80 mb-2 block">How it will look, in your hand</span>
+            <div className="parchment write-preview px-5 py-4 sm:px-8 sm:py-6 max-h-[44dvh] overflow-y-auto">
+              {d.title.trim() && <p className="wp-title" data-testid="write-preview-title">{d.title}</p>}
+              <p className="wp-text" data-testid="write-preview-text">{d.content}</p>
+              <p className="wp-from">— {me?.stranger_id || "Stranger"}</p>
+            </div>
+          </div>
+        )}
         <div>
           <span className="text-xs text-[#F8F5EF]/80 mb-2 block">Category (optional)</span>
           <Select value={d.category || "none"} onValueChange={(v) => setD({ ...d, category: v === "none" ? null : v })}>
@@ -136,7 +148,7 @@ function ReleaseOverlay({ stage }) {
               initial={{ top: -160, opacity: 0 }} animate={stage === "cork" || stage === "launch" ? { top: 56, opacity: 1 } : { top: -160, opacity: 0 }}
               transition={{ type: "spring", stiffness: 260, damping: 18 }} />
           </motion.div>
-          <motion.p className="absolute bottom-[16%] inset-x-0 text-center font-head italic text-2xl text-[#F2E5D7]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
+          <motion.p className="absolute bottom-[16%] inset-x-0 text-center font-hand note-ink text-3xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
             {stage === "roll" ? "Rolling your letter…" : stage === "bottle" ? "Placing it in a bottle…" : stage === "cork" ? "Sealing it with a cork…" : "Letting it go…"}
           </motion.p>
         </motion.div>

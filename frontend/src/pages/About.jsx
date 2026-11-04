@@ -20,10 +20,10 @@ export default function About() {
           </div>
         ))}
       </div>
-      <blockquote className="parchment p-8 sm:p-12 font-letter text-lg sm:text-xl leading-loose text-[#2C221E]">
+      <blockquote className="parchment p-8 sm:p-12 font-letter text-[22px] sm:text-[24px] leading-[1.6] text-[#2C221E]">
         Somewhere in this endless ocean, a stranger has left a piece of their world for you. Perhaps today, you'll find it. Perhaps someone will find yours.
       </blockquote>
-      <p className="mt-6 font-hand text-xl text-[#F2D3BD]" data-testid="about-sun-tip">Tap the sun to watch the day turn to dusk.</p>
+      <p className="mt-6 font-hand text-[24px] text-[#F2D3BD]" data-testid="about-sun-tip">Tap the sun to watch the day turn to dusk.</p>
       <div className="flex flex-col sm:flex-row gap-3 mt-10">
         <Link to="/ocean" data-testid="about-explore-button" className="btn-peach px-7 py-3.5 text-sm text-center">Explore the Ocean</Link>
         <Link to="/safety" data-testid="about-safety-link" className="btn-ghost px-7 py-3.5 text-sm text-center">Safety & privacy</Link>

@@ -17,7 +17,7 @@ export default function StampSheet() {
               <PostmarkedStamp code={c} date={DATES[i % DATES.length]} className="w-[104px] translate-x-5 sm:translate-x-6 sm:w-[140px]" />
               <figcaption className="text-center leading-tight">
                 <span className="block font-head text-[17px] text-[#2f2a24]">{c === "SEA" ? "At Sea" : countryName(c)}</span>
-                <span className="block font-head italic text-[14px] text-[#4a4036]">{c === "SEA" ? "Postmarked somewhere at sea" : `Postmarked from ${countryName(c)}`}</span>
+                <span className="block font-hand text-[20px] text-[#4a4036]">{c === "SEA" ? "Postmarked somewhere at sea" : `Postmarked from ${countryName(c)}`}</span>
               </figcaption>
             </figure>
           ))}

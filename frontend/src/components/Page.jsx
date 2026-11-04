@@ -1,9 +1,11 @@
+import { TitlePair } from "./Title";
+
 export function Page({ eyebrow, title, subtitle, children, wide = false, testid }) {
   return (
     <main data-testid={testid} className={`relative px-4 sm:px-8 page-top pb-32 md:pb-20 mx-auto ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
       <header className="mb-8 md:mb-12 fade-up">
         {eyebrow && <p className="eyebrow text-[#D99A78] mb-3">{eyebrow}</p>}
-        <h1 className="font-head text-4xl sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight">{title}</h1>
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl leading-[1.05]"><TitlePair text={title} /></h1>
         {subtitle && <p className="text-base md:text-lg text-[#9CB8C5] mt-4 max-w-2xl leading-relaxed">{subtitle}</p>}
       </header>
       {children}

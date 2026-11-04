@@ -30,7 +30,7 @@ function CategoryPill() {
           className="nav-frost w-56 max-h-[min(60vh,26rem)] overflow-y-auto rounded-2xl !border-[rgba(248,245,239,0.22)] !bg-[rgba(10,30,50,0.45)] text-[#F8F5EF] p-1.5">
           {[null, ...CATS].map((c) => (
             <DropdownMenuItem key={slug(c)} onSelect={() => setCategory(c)} data-testid={`ocean-category-${slug(c)}`}
-              className="rounded-xl min-h-[40px] px-3 font-head italic text-[17px] flex items-center justify-between focus:bg-white/10 focus:text-white cursor-pointer">
+              className="rounded-xl min-h-[40px] px-3 font-hand text-[21px] flex items-center justify-between focus:bg-white/10 focus:text-white cursor-pointer">
               {c || "anything"} {category === c && <Check className="w-4 h-4" />}
             </DropdownMenuItem>
           ))}
@@ -47,7 +47,7 @@ function Released({ onDone }) {
       <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 1.4, delay: 0.2 }} className="text-center max-w-lg">
         <p className="eyebrow text-[#D99A78] mb-5">Released</p>
         <h2 className="font-head text-4xl sm:text-5xl leading-tight">Your words are out there now.</h2>
-        <p className="font-head italic text-xl sm:text-2xl text-[#F2E5D7] mt-4">Somewhere, someone might find them.</p>
+        <p className="font-hand note-ink text-[26px] sm:text-3xl mt-4">Somewhere, someone might find them.</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-10">
           <button data-testid="return-to-ocean-button" onClick={onDone} className="btn-peach px-7 py-3.5 text-sm">Return to the Ocean</button>
           <Link to="/bottles?tab=letters" data-testid="release-view-my-letters" className="btn-ghost px-7 py-3.5 text-sm">See my bottles</Link>

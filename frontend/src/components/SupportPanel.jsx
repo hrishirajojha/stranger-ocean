@@ -71,7 +71,7 @@ export function ContentNote({ crisis, onReveal, onSkip }) {
   return (
     <div data-testid="content-note" className="text-center py-6 px-2 text-[#2C221E]">
       <p className="eyebrow text-[10px] tracking-[0.25em] opacity-60 mb-3">Content note</p>
-      <p className="font-letter text-lg leading-relaxed" data-testid="content-note-text">
+      <p className="text-base leading-relaxed" data-testid="content-note-text">
         {crisis ? "This letter talks about wanting to not be alive." : "This letter talks about deep pain."} Read when you're ready.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3 mt-6">

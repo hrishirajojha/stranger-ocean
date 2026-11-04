@@ -63,7 +63,7 @@ export function ReplyDialog({ open, onOpenChange, letter, onSent }) {
         <DialogTitle className="font-head text-3xl font-normal text-[#2C221E]">Write back to {letter?.author}</DialogTitle>
         <DialogDescription className="text-[#2C221E]/70 text-sm">They'll see your reply and decide whether to start a private conversation. You both stay anonymous.</DialogDescription>
         <textarea data-testid="reply-content-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={6} autoFocus
-          placeholder="Dear stranger…" className="parchment-lines w-full bg-transparent font-letter text-[17px] text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40" />
+          placeholder="Dear stranger…" className="parchment-lines w-full bg-transparent text-[16px] text-[#2C221E] outline-none resize-none placeholder:text-[#2C221E]/40" />
         <div className="flex items-center justify-between">
           <span className="text-xs text-[#2C221E]/50" data-testid="reply-char-count">{text.length}/2000</span>
           <button data-testid="reply-send-button" disabled={text.trim().length < 2 || busy} onClick={() => send()} className="btn-ink px-6 py-2.5 text-sm disabled:opacity-40">

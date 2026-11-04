@@ -12,6 +12,6 @@ export const WaveMark = ({ className = "w-7 h-7" }) => (
 export const Logo = ({ compact = false }) => (
   <Link to="/" data-testid="logo-home-link" className="flex items-center gap-2.5 text-[#F8F5EF] group">
     <WaveMark className="w-7 h-7 text-[#D99A78] transition-transform duration-700 group-hover:rotate-12" />
-    <span className={`font-head leading-none ${compact ? "text-lg" : "text-xl"} tracking-wide`}>Letters to a Stranger</span>
+    <span className={`logo-pair ${compact ? "text-lg" : "text-xl"}`} data-testid="logo-text"><span className="tp-caps">Letters to a</span><span className="tp-script">Stranger</span></span>
   </Link>
 );

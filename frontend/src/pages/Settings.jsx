@@ -202,6 +202,12 @@ function Environment() {
           </label>
         </div>
       </Card>
+      <Card title="Letter text" desc="Letters are shown in a pen handwriting. Print uses a clear typewriter face. You can also switch with the Aa button on any letter.">
+        <div className="flex flex-wrap gap-2" data-testid="settings-letter-font-select">
+          <Opt k="letterFont" v="hand" label="Handwriting" testid="letter-font-hand" />
+          <Opt k="letterFont" v="print" label="Print" testid="letter-font-print" />
+        </div>
+      </Card>
       <Card title="Visual quality" desc="Auto adjusts to how smoothly the ocean runs on your device. Light is easier on phones and batteries.">
         <div className="flex flex-wrap gap-2" data-testid="settings-quality-select">
           <Opt k="quality" v="auto" label="Auto" testid="quality-auto" />

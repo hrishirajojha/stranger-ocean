@@ -3,6 +3,7 @@ import "@/App.css";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
+import { InkFilter } from "@/components/Title";
 import { useStore } from "@/lib/store";
 import { ensureIdentity, http } from "@/lib/api";
 import { hourFor, periodOf } from "@/lib/environment";
@@ -140,6 +141,7 @@ function Shell() {
       </div>
       <SoundButton />
       <Toaster theme="dark" position="top-center" />
+      <InkFilter />
     </div>
   );
 }

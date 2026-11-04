@@ -80,8 +80,8 @@ export function MoodPill({ category, className = "bottom-[calc(1.1rem+env(safe-a
             </div>
           </form>
         )}
-        {state === "tide" && <p className={`${line} font-head italic text-base fade-up`} data-testid="mood-tide">The tide brought this one for you.</p>}
-        {state === "searching" && <p className={`${line} italic font-head text-base animate-pulse`} data-testid="mood-searching">Searching the ocean for your letter…</p>}
+        {state === "tide" && <p className={`${line} font-hand note-ink text-[21px] fade-up`} data-testid="mood-tide">The tide brought this one for you.</p>}
+        {state === "searching" && <p className={`${line} font-hand note-ink text-[21px] animate-pulse`} data-testid="mood-searching">Searching the ocean for your letter…</p>}
         {state === "error" && (
           <div className="glass rounded-2xl px-5 py-3 text-sm text-[#F8F5EF]/90 flex items-center gap-3 fade-up" data-testid="mood-nomatch">
             <span className="flex-1" data-testid="mood-message">{msg}</span>

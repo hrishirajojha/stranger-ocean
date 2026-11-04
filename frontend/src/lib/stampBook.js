@@ -113,7 +113,9 @@ export async function collectStamp(letter) {
   const { countryName } = await import("@/lib/stamps");
   const { getToken } = await import("@/lib/api");
   const name = !letter.country || letter.country === "SEA" ? "At Sea" : countryName(letter.country);
-  toast(`Stamp collected: ${name}`, { description: "It's in your album on the Map.", id: "stamp-collected" });
+  const { createElement: h } = await import("react");
+  const title = h("span", { "data-testid": "stamp-toast-title" }, h("span", { className: "note-label" }, "Stamp collected"), name);
+  toast(title, { description: "It's in your album on the Map.", id: "stamp-collected", className: "toast-note" });
   const total = stampTotals(useStamps.getState().book).stamps, me = useStore.getState().me;
   if (total >= 3 && !localStorage.getItem("lts_stamp_key_note")) {
     localStorage.setItem("lts_stamp_key_note", "1");

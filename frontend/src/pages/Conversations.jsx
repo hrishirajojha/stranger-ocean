@@ -80,7 +80,7 @@ export default function Conversations() {
         <section className={`${id ? "flex" : "hidden md:flex"} min-h-0`}>
           {id ? <ChatView key={id} id={id} onChanged={load} /> : (
             <div className="surface-light rounded-3xl w-full flex items-center justify-center p-10 text-center">
-              <p className="font-head italic text-2xl text-[#9CB8C5]">Choose a conversation to read it.</p>
+              <p className="font-hand text-[26px] text-[#9CB8C5]">Choose a conversation to read it.</p>
             </div>
           )}
         </section>
@@ -172,7 +172,7 @@ function ChatView({ id, onChanged }) {
         ) : (
           <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
             <div data-testid="chat-message" className={`max-w-[85%] sm:max-w-[70%] px-4 py-3 rounded-2xl ${m.mine ? "bg-[#163B53] text-[#F8F5EF] rounded-br-md" : "parchment !rounded-2xl rounded-bl-md before:hidden"}`}>
-              <p className={`whitespace-pre-wrap text-[15px] leading-relaxed ${m.mine ? "" : "font-letter"}`}>{m.content}</p>
+              <p className={`whitespace-pre-wrap text-[15px] leading-relaxed ${m.mine ? "" : "font-letter !text-[20px] !leading-[1.5]"}`}>{m.content}</p>
               <p className={`text-[10px] mt-1.5 ${m.mine ? "text-[#F8F5EF]/60" : "text-[#2C221E]/50"}`}>{time(m.created_at)}</p>
             </div>
           </div>

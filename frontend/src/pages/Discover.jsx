@@ -12,10 +12,10 @@ export const LetterCard = ({ l, testid, children }) => (
       <span className="eyebrow text-[10px] text-[#8B261D]/80">{l.category || "Uncategorised"}</span>
       <span className="text-[11px] text-[#2C221E]/50">{fmtDate(l.created_at)}</span>
     </div>
-    {l.title && <h3 className="font-head text-2xl leading-tight text-[#2C221E]">{l.title}</h3>}
-    <p className="font-letter text-[15px] leading-relaxed text-[#2C221E]/85 line-clamp-5">{l.content}</p>
+    {l.title && <h3 className="font-letter text-[24px] leading-tight text-[#2a2622]">{l.title}</h3>}
+    <p className="font-letter text-[20px] leading-[1.5] text-[#2a2622]/90 line-clamp-4">{l.content}</p>
     <div className="flex items-center justify-between mt-1 gap-2 flex-wrap">
-      <span className="font-hand text-lg text-[#2C221E]/75">— {l.author}</span>
+      <span className="font-letter text-[20px] text-[#2a2622]/80">— {l.author}</span>
       {children}
     </div>
   </div>
