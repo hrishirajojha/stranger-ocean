@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only typography refresh test at 1440x900 and 390x844 via Playwright on preview URL (anon test token, lts_test=1). All 8 requested areas PASS. Postcard body La Belle Aurore 23px desktop / 20px mobile (min paragraph 20px), lh 1.5 (34.5px), colour rgb(42,38,34), per-paragraph rotate matrix present; title + '— Stranger #…' sign-off in La Belle Aurore. Long letter (qa-long-f85b54) scrolls with page, sign-off + actions reachable, no horizontal clipping (docW=390). Aa toggle -> Courier Prime + label 'Read in handwriting', persists in lts_prefs.letterFont across reload and other letters; Settings > Environment letter-font-hand/print chips reflect (data-active) and change the same pref both ways. Mobile Aa button does not overlap CARTE POSTALE header or close X. Ocean ?random=1 postcard uses same hand + toggle; stamp toast shows Cinzel 10.5px uppercase 'STAMP COLLECTED' + country in Pinyon 24px. /write preview (title 26px, text 22px/20px mobile, La Belle Aurore) updates live; inputs Figtree. Landing: caps Federant + Pinyon 'Stranger' overlap slightly, tagline below with no collision (desktop script bottom 400 vs tagline top 408; mobile 322 vs 338). Desktop nav 5 items one line (Cinzel), mobile tab bar 5 labels fit without overflow. Category pill, chips (map album + settings), Settings tabs, buttons, Reply dialog title 'WRITE BACK TO STRANGER #2290' and both Settings alert dialogs: no overflow. /map: progress note Pinyon 30px/24px, 'STAMP Album' heading, hover tip country in Pinyon, atlas renders. Sun hint note Pinyon 23.2px desktop / 20.8px mobile, visible and readable. Old fonts (Newsreader, Nothing You Could Do, Cedarville) not referenced anywhere.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Postcard meta line (category · date)", "issues": ["Inconsistent font: on the ocean postcard (.ho-letter article sets font-family var(--font-letter)) the meta line 'Hope · 19 October 2026' is in handwriting, but on /letter/<id> the same line is in Figtree. .pc-meta has no explicit font rule. Pick one (probably Figtree, or set .pc-meta explicitly)."]},
+      {"screen": "Pre-existing layout (not caused by this change)", "issues": ["Mobile top header has no backdrop, so scrolled page text shows behind the logo (e.g. /write, /settings). On desktop the see-through nav pill sits over postcard text when you scroll a long letter. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: give .pc-meta an explicit font-family so the ocean postcard and /letter/<id> match",
+    "Optional: remove unused NoteLabel export in components/Title.jsx (stampBook.js builds the span by hand)"
+  ],
+  "critical_code_review_comments": [
+    "Title.jsx NoteLabel is exported but never used (dead code)",
+    "Print mode switches only .ho-text; title and sign-off stay in handwriting. This matches the brief ('switches body'), but say so if full print was intended",
+    "No old font references remain; the Google Fonts link loads only Figtree, Courier Prime, La Belle Aurore, Federant, Pinyon Script and Cinzel"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped as requested)", "frontend": "100% of requested checks (2 minor design notes)"},
+  "seed_data_creation": "None. No letters or replies were submitted. Opening random ocean letters collected stamps (Nepal for a fresh anon test identity, South Korea for the shared test token identity). Both are is_test identities. The write draft was cleared after the test.",
+  "playbook_note": "The 'Jev route' playbook step does not apply: this app has no such route and testing was frontend only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use wait_until='domcontentloaded'. Browser localStorage persists across browser_automation calls, so to retest the sun hint, clear localStorage 'lts_sun_hint' in the init script (the hint then appears immediately on /ocean?hour=11). The postcard ink animation can lag in headless mobile, so wait at least 10s before screenshots. Settings chips use data-active='true' for the selected one. /ocean?random=1 with instantOpen opens a postcard directly."
+}

@@ -86,7 +86,7 @@ const Compass = () => (
   <g transform="translate(86 418)" opacity="0.35" stroke="#6f5b44" fill="none" strokeWidth="0.8">
     <circle r="34" /><circle r="27" strokeDasharray="1.5 2.5" />
     <path d="M0 -40 L5 -5 L0 0 L-5 -5 Z M0 40 L5 5 L0 0 L-5 5 Z M-40 0 L-5 5 L0 0 L-5 -5 Z M40 0 L5 5 L0 0 L5 -5 Z" fill="#b9ab92" />
-    <text y="-44" textAnchor="middle" fontSize="9" fill="#6f5b44" stroke="none" fontFamily="Cinzel, serif" fontWeight="600">N</text>
+    <text y="-44" textAnchor="middle" fontSize="9" fill="#6f5b44" stroke="none" fontFamily="Federant, Georgia, serif">N</text>
   </g>
 );
 
