@@ -1,4 +1,4 @@
-// Federant caps with the last word written in Pinyon Script ("STAMP Album"); single words stay caps.
+// Cormorant SC small caps with the last word written in Pinyon Script ("STAMP Album"); single words stay caps.
 export function TitlePair({ text, className = "" }) {
   const words = String(text).trim().split(/\s+/);
   const script = words.length > 1 ? words.pop() : null;

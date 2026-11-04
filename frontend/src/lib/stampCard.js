@@ -32,9 +32,9 @@ function postmark(ctx, x, y, date) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(-0.14); ctx.globalAlpha = 0.62; ctx.strokeStyle = "#4a4038"; ctx.fillStyle = "#4a4038";
   ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 88, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 60, 0, Math.PI * 2); ctx.stroke();
-  ctx.font = "20px Federant"; ctx.textAlign = "center";
+  ctx.font = "20px 'Cormorant SC'"; ctx.textAlign = "center";
   [..."AT SEA · AT SEA · AT SEA · "].forEach((ch, i, a) => { ctx.save(); ctx.rotate((i / a.length) * Math.PI * 2); ctx.fillText(ch, 0, -67); ctx.restore(); });
-  ctx.font = "16px Federant"; ctx.fillText(date.toUpperCase(), 0, 6);
+  ctx.font = "16px 'Cormorant SC'"; ctx.fillText(date.toUpperCase(), 0, 6);
   ctx.lineWidth = 3.5;
   for (let r = 0; r < 5; r++) { ctx.beginPath(); for (let t = 0; t <= 210; t += 6) ctx.lineTo(-245 + t * 0.7, -48 + r * 24 + Math.sin(t / 20 + r) * 6); ctx.stroke(); }
   ctx.restore();
@@ -42,7 +42,7 @@ function postmark(ctx, x, y, date) {
 
 // Draws a shareable postcard for one collected stamp and resolves to a PNG blob.
 export async function makeStampCard({ svg, entry }) {
-  await Promise.all(["84px Federant", "44px 'Pinyon Script'", "20px Federant", "40px 'La Belle Aurore'", "40px 'La Belle Aurore'", "22px Federant"].map((f) => document.fonts.load(f)));
+  await Promise.all(["84px 'Cormorant SC'", "44px 'Pinyon Script'", "20px 'Cormorant SC'", "40px 'La Belle Aurore'", "40px 'La Belle Aurore'", "22px 'Cormorant SC'"].map((f) => document.fonts.load(f)));
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d");
   airmail(ctx);
@@ -50,17 +50,17 @@ export async function makeStampCard({ svg, entry }) {
   ctx.setLineDash([10, 9]); ctx.strokeStyle = "#a8987e"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(860, 120); ctx.lineTo(860, H - 120); ctx.stroke(); ctx.setLineDash([]);
 
   const sea = entry.country === "SEA", name = sea ? "the open sea" : countryName(entry.country);
-  ctx.fillStyle = SOFT; ctx.font = "22px Federant"; ctx.letterSpacing = "6px"; ctx.fillText("A STAMP FROM", 120, 210); ctx.letterSpacing = "0px";
-  ctx.fillStyle = INK; let size = 84; ctx.font = `${size}px Federant`; const label = name.toUpperCase();
-  while (ctx.measureText(label).width > 660 && size > 44) { size -= 4; ctx.font = `${size}px Federant`; }
+  ctx.fillStyle = SOFT; ctx.font = "22px 'Cormorant SC'"; ctx.letterSpacing = "6px"; ctx.fillText("A STAMP FROM", 120, 210); ctx.letterSpacing = "0px";
+  ctx.fillStyle = INK; let size = 84; ctx.font = `600 ${size}px 'Cormorant SC'`; const label = name.toUpperCase();
+  while (ctx.measureText(label).width > 660 && size > 44) { size -= 4; ctx.font = `600 ${size}px 'Cormorant SC'`; }
   ctx.letterSpacing = "4px"; ctx.fillText(label, 116, 210 + size + 10); ctx.letterSpacing = "0px";
   const y0 = 330 + size;
   ctx.font = "44px 'Pinyon Script'"; ctx.fillStyle = "#4a4036";
   ctx.fillText(`Found in a bottle on ${fmt(entry.first_collected)}.`, 120, y0);
   ctx.fillText(entry.count > 1 ? `${entry.count} letters have washed up from here so far.` : "The first letter to wash up from here.", 120, y0 + 52);
   ctx.font = "56px 'Pinyon Script'"; ctx.fillStyle = "#3b3026"; ctx.fillText("Some feelings are meant to travel.", 120, y0 + 170);
-  ctx.font = "20px Federant"; ctx.fillStyle = SOFT; ctx.letterSpacing = "5px"; ctx.fillText("LETTERS TO A STRANGER", 120, H - 130); ctx.letterSpacing = "0px";
-  ctx.font = "20px Federant"; ctx.fillText(window.location.host, 120, H - 98);
+  ctx.font = "20px 'Cormorant SC'"; ctx.fillStyle = SOFT; ctx.letterSpacing = "5px"; ctx.fillText("LETTERS TO A STRANGER", 120, H - 130); ctx.letterSpacing = "0px";
+  ctx.font = "20px 'Cormorant SC'"; ctx.fillText(window.location.host, 120, H - 98);
 
   const img = await svgImage(svg);
   ctx.save(); ctx.translate(1215, 330); ctx.rotate(0.035); ctx.shadowColor = "rgba(60,40,20,0.25)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;

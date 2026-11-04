@@ -129,10 +129,10 @@ export function Stamp({ code, className = "", tilt = 0 }) {
           <rect x="10" y="18" width="80" height="74" fill={P} stroke={P} strokeWidth="1" />
           <g clipPath={`url(#o-${uid})`} stroke={s.ink}><Motif s={s} f={f} shape={shape} /></g>
           <rect x="11.6" y="19.6" width="76.8" height="70.8" fill="none" stroke={s.ink} strokeWidth="0.35" />
-          <text x="11" y="14.6" fontFamily="Federant, Georgia, serif" fontWeight="700" fontSize="5.4" letterSpacing="0.5" fill={P}>1 LETTER</text>
+          <text x="11" y="14.6" fontFamily="Cormorant SC, Georgia, serif" fontWeight="700" fontSize="5.4" letterSpacing="0.5" fill={P}>1 LETTER</text>
           <path d="M77 12.6 q2 -1.6 4 0 t4 0 t4 0" fill="none" stroke={P} strokeWidth="0.6" strokeLinecap="round" />
-          <text x="50" y="105" textAnchor="middle" fontFamily="Federant, Georgia, serif" fontWeight="700" fontSize={name.length > 11 ? 5.6 : name.length > 8 ? 6.6 : 7.2} letterSpacing="0.5" fill={P}>{name}</text>
-          <text x="50" y="113.4" textAnchor="middle" fontFamily="Federant, Georgia, serif" fontWeight="600" fontSize="2.7" letterSpacing="0.75" fill={P} opacity="0.85">LETTERS TO A STRANGER</text>
+          <text x="50" y="105" textAnchor="middle" fontFamily="Cormorant SC, Georgia, serif" fontWeight="700" fontSize={name.length > 11 ? 5.6 : name.length > 8 ? 6.6 : 7.2} letterSpacing="0.5" fill={P}>{name}</text>
+          <text x="50" y="113.4" textAnchor="middle" fontFamily="Cormorant SC, Georgia, serif" fontWeight="600" fontSize="2.7" letterSpacing="0.75" fill={P} opacity="0.85">LETTERS TO A STRANGER</text>
         </g>
         <rect width="100" height="124" fill={P} opacity="0.06" />
         <rect width="100" height="124" filter={`url(#g-${uid})`} opacity="0.3" style={{ mixBlendMode: "multiply" }} />
@@ -178,8 +178,8 @@ export function Postmark({ date, className = "", style }) {
       </defs>
       <g filter={`url(#pw-${uid})`} stroke={ink} fill="none" opacity="0.6">
         <circle cx="112" cy="38" r="30" strokeWidth="1.4" /><circle cx="112" cy="38" r="20" strokeWidth="0.8" />
-        <text fontFamily="Federant, Georgia, serif" fontWeight="600" fontSize="7.4" letterSpacing="2.2" fill={ink} stroke="none"><textPath href={`#c-${uid}`}>AT SEA · AT SEA · AT SEA ·</textPath></text>
-        <text x="112" y="41" textAnchor="middle" fontFamily="Federant, Georgia, serif" fontWeight="700" fontSize="6.6" fill={ink} stroke="none">{day}</text>
+        <text fontFamily="Cormorant SC, Georgia, serif" fontWeight="600" fontSize="7.4" letterSpacing="2.2" fill={ink} stroke="none"><textPath href={`#c-${uid}`}>AT SEA · AT SEA · AT SEA ·</textPath></text>
+        <text x="112" y="41" textAnchor="middle" fontFamily="Cormorant SC, Georgia, serif" fontWeight="700" fontSize="6.6" fill={ink} stroke="none">{day}</text>
         {[24, 32, 40, 48, 56].map((y, i) => <path key={y} d={`M4 ${y} q7 ${i % 2 ? 3 : -3} 14 0 t14 0 t14 0 t14 0 t14 0`} strokeWidth="1.3" />)}
       </g>
     </svg>

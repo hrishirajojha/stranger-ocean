@@ -75,7 +75,7 @@ export function Keepsake({ kind }) {
         <svg viewBox="0 0 60 56"><path d="M30 52 C10 50 4 30 12 16 C18 6 42 6 48 16 C56 30 50 50 30 52 Z" fill="#ead8c4" stroke="#a88a6c" strokeWidth="0.8" /><g stroke="#b59a7c" strokeWidth="0.7" fill="none">{[-18, -9, 0, 9, 18].map((x) => <path key={x} d={`M30 50 Q${30 + x * 0.8} 30 ${30 + x} 9`} />)}</g><path d="M22 52 h16 v4 h-16 Z" fill="#d9c4ac" stroke="#a88a6c" strokeWidth="0.6" /></svg>
       )}
       {kind === "ticket" && (
-        <svg viewBox="0 0 90 44"><path d="M2 2 H88 V16 a6 6 0 0 0 0 12 V42 H2 V28 a6 6 0 0 0 0 -12 Z" fill="#e8d9b5" stroke="#9c8a66" strokeWidth="0.8" /><path d="M64 4 V40" stroke="#9c8a66" strokeDasharray="2 2" strokeWidth="0.7" /><text x="8" y="17" fontFamily="Federant, Georgia, serif" fontSize="7" fill="#6b5a40">ADMIT ONE</text><text x="8" y="30" fontFamily="Federant, Georgia, serif" fontSize="5.5" fill="#8a775a">FERRY · DECK 2</text><text x="68" y="26" fontFamily="Federant, Georgia, serif" fontSize="7" fill="#9c5b52">No 17</text></svg>
+        <svg viewBox="0 0 90 44"><path d="M2 2 H88 V16 a6 6 0 0 0 0 12 V42 H2 V28 a6 6 0 0 0 0 -12 Z" fill="#e8d9b5" stroke="#9c8a66" strokeWidth="0.8" /><path d="M64 4 V40" stroke="#9c8a66" strokeDasharray="2 2" strokeWidth="0.7" /><text x="8" y="17" fontFamily="Cormorant SC, Georgia, serif" fontSize="7" fill="#6b5a40">ADMIT ONE</text><text x="8" y="30" fontFamily="Cormorant SC, Georgia, serif" fontSize="5.5" fill="#8a775a">FERRY · DECK 2</text><text x="68" y="26" fontFamily="Cormorant SC, Georgia, serif" fontSize="7" fill="#9c5b52">No 17</text></svg>
       )}
     </span>
   );
