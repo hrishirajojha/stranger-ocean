@@ -27,7 +27,7 @@ export default function Settings() {
         <div className="glass rounded-full p-1 flex w-max">
           {TABS.map(([v, l]) => (
             <button key={v} data-testid={`settings-tab-${v}`} onClick={() => navigate(`/settings/${v}`)}
-              className={`px-4 py-2 rounded-full text-[13px] transition-colors ${tab === v ? "bg-[#F2E5D7] text-[#071C31]" : ""}`}>{l}</button>
+              className={`px-3 sm:px-4 py-2 rounded-full text-[13px] transition-colors ${tab === v ? "bg-[#F2E5D7] text-[#071C31]" : ""}`}>{l}</button>
           ))}
         </div>
       </div>

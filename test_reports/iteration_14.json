@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only verification of the 3-font system (Federant / La Belle Aurore / Pinyon Script). Scanned every visible text node (plus inputs) on /, /ocean, /write, both letter pages, /map, /bottles, /conversations, /settings/environment, /settings/profile, /about, /notifications at 1440x900 and 390x844, and in overlays: Reply dialog, letter '...' dropdown, gear menu, ocean category menu, /write Select listbox, both Settings alert dialogs (opened and cancelled, not confirmed), sonner toast ('Key copied'). Result: 0 text nodes with a font outside the three families. Font network requests: only the css2 URL for La Belle Aurore+Federant+Pinyon Script and 3 gstatic woff2 files. No letter-font-toggle / 'Read in print' / 'Tap Aa'; no 'Letter text' card in Settings > Environment. Buttons (Reply, Save, Write a Letter, Explore the Ocean, Release Into the Ocean, Find a letter for how you feel), nav items and chips are uppercase Federant with letter-spacing 0.06em. The category pill prefix is uppercase Federant 0.06em and the category word is Pinyon Script 25px. Postcard body is La Belle Aurore at 23px on desktop and 20px on mobile; the title and sign-off use the same hand. The /write preview shows the typed title (26px) and text (22px) in La Belle Aurore live. Hero: on desktop the caps line (y 247-306) and 'Stranger' (y 281-378) overlap slightly and the tagline starts at y 386; on mobile caps 253-284, script 271-321, tagline 335. No collision. The mobile tab bar labels fit (13.5px, no overflow). Only minor issues found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All pages (eyebrow labels e.g. 'FROM THE SHORE', 'SETTINGS', 'YOUR COLLECTION', 'ABOUT THE PLATFORM')", "issues": [".eyebrow renders Federant at 11.2px (0.7rem), below the requested 13px minimum for small Federant, especially on mobile. Its letter-spacing is 0.32em, not ~0.06em (index.css line 87)."]},
+      {"screen": "Bottle hover tooltip (.ho-tip / home-bottle-tooltip 'Read this letter')", "issues": ["Federant at 12.8px, just under the 13px minimum."]},
+      {"screen": "Nav 'Made with Emergent' badge (desktop xl only)", "issues": ["Federant at 10px. Hard to read. Exempt it if this is the platform badge."]},
+      {"screen": "Mobile / (390x844), first visit", "issues": ["The sun hint note 'Tap the sun to change the time of day' (Pinyon 20.8px, blurred backdrop) sits directly on the hero title 'LETTERS TO A Stranger' and hides most of it for the full 10s it shows. Consider placing it below the sun or delaying it until after the hero settles."]},
+      {"screen": "Mobile /settings/* tabs and /bottles tabs", "issues": ["At 390px the tab rows are wider than the screen: settings 397px, ending with 'ENVIRONMENT'; bottles 554px, with 'SAVED LETTERS' and 'CONVERSATIONS' off screen. The rows are inside overflow-x-auto no-scrollbar, so they can be scrolled, but the last tab is cut off at the edge with no hint that it scrolls. Acceptable; consider a fade edge or smaller padding."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: raise .eyebrow to >=13px (and decide whether its 0.32em tracking should become ~0.06em per the spec)",
+    "Optional: raise .ho-tip tooltip to 13px",
+    "Optional: move or offset the mobile sun-hint note so it doesn't cover the hero title on first visit"
+  ],
+  "critical_code_review_comments": [
+    "SVG/stamp text uses fontFamily='Federant, Georgia, serif'. Fine: Federant is loaded, and Georgia is only a fallback.",
+    "Global button rule in index.css (button:not([role=combobox])...) forces caps on all buttons. Inputs, combobox and switch are correctly exempted, so the Select trigger and form fields stay in normal case as intended."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of font/feature checks passed; 5 minor design notes"},
+  "seed_data_creation": "None. No letters released, no replies sent, no alert dialog confirmed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use add_init_script for lts_test/lts_token/lts_prefs and add lts_sun_hint='1' to suppress the sun hint. Use wait_until domcontentloaded. The TreeWalker scan of computed fontFamily first entry vs [federant, la belle aurore, pinyon script] is effective. Settings 'environment select' is a chip group, not a listbox. album-stamp scrollWidth overflow (4-12px) is from the rotation and the x2 badge, not clipping."
+}

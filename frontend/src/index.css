@@ -84,7 +84,7 @@
 .parchment::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(120, 80, 40, 0.16); border-radius: 3px; pointer-events: none; }
 .parchment-lines { background-image: repeating-linear-gradient(transparent, transparent 35px, rgba(120, 80, 40, 0.13) 35px, rgba(120, 80, 40, 0.13) 36px); background-attachment: local; line-height: 36px; }
 
-.eyebrow { font-size: 0.7rem; letter-spacing: 0.32em; text-transform: uppercase; }
+.eyebrow { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
 
 .btn-peach { background: var(--sand); color: var(--deep); border-radius: 999px; font-weight: 500;
   transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease; box-shadow: 0 10px 30px -12px rgba(242, 229, 215, 0.55); }
@@ -164,7 +164,7 @@
 .ho-shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 55% 45%, rgba(0,0,0,0) 55%, rgba(0,10,20,0.28) 100%); }
 .ho-grain { position: fixed; inset: -60px; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay; background-size: 160px 160px; animation: hograin 0.9s steps(6) infinite; }
 @keyframes hograin { 0%{transform:translate(0,0)} 20%{transform:translate(-23px,14px)} 40%{transform:translate(17px,-31px)} 60%{transform:translate(-9px,27px)} 80%{transform:translate(29px,6px)} 100%{transform:translate(0,0)} }
-.ho-tip { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
+.ho-tip { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 400;
   color: #FBF6EE; background: rgba(20,28,38,0.38); border: 1px solid rgba(251,246,238,0.28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   opacity: 0; transition: opacity .2s ease; white-space: nowrap; }
 .ho-tip.on { opacity: 1; }
@@ -508,3 +508,4 @@ button:not([role="combobox"]):not([role="switch"]):not(.category-pill):not(.ho-b
 [data-sonner-toaster], [data-sonner-toast] { font-family: var(--font-head) !important; }
 .text-xs { font-size: 13px; line-height: 1.15rem; }
 .text-sm { font-size: 15px; line-height: 1.35rem; }
+@media (max-width: 640px) { .sun-hint-note { top: auto; bottom: 40px; flex-direction: column-reverse; align-items: flex-end; } .sun-hint-arrow { transform: translate(-6px, 10px) scaleX(-1) rotate(35deg); } }
